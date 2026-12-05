@@ -1,0 +1,112 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FAST-LIO2 推导笔记 · 核查与修订报告</title>
+<link rel="stylesheet" href="../katex/katex.min.css">
+<style>
+:root{--bg:#f6f5f0;--paper:#fff;--ink:#1b3036;--muted:#63736f;--teal:#1e6055;--line:#d8dfd9;--soft:#f2f6f3;--warn:#8a5a12}
+*{box-sizing:border-box}
+html{background:var(--bg);color:var(--ink)}
+body{margin:0;font:16.5px/1.85 "Microsoft YaHei","Noto Sans SC",system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:38px 26px 80px}
+h1{font-size:2em;line-height:1.3;margin:0 0 8px}
+h2{font-size:1.28em;color:var(--teal);line-height:1.5;margin:2.2em 0 .5em;border-top:1px solid var(--line);padding-top:1.1em}
+h3{font-size:1.05em;margin:1.5em 0 .4em}
+p{margin:.6em 0}
+a{color:#176254;text-underline-offset:.2em}
+.lead{font-size:1.04em;color:#34484c}
+.meta{font-size:.86em;color:var(--muted);margin-bottom:2em}
+.tag{display:inline-block;padding:1px 7px;border-radius:4px;font-size:.78em;margin-right:4px;background:#e4efe9;color:#2f6f68}
+.tag--fixed{background:#e2f0e5;color:#2d6b3a}
+.tag--note{background:#fbf0d8;color:#8a5a12}
+.box{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:1.1em 0}
+.box--soft{background:var(--soft);border-color:#d5e4dd}
+table{width:100%;border-collapse:collapse;font-size:.92em;background:var(--paper);margin:1em 0}
+th,td{border:1px solid var(--line);padding:7px 10px;vertical-align:top;text-align:left}
+th{background:#eef3f0;color:#22353d}
+code{font-family:"Cascadia Code",Consolas,monospace;font-size:.9em;background:#eef2f0;padding:1px 4px;border-radius:3px}
+ul,ol{padding-left:1.4em}
+li{margin:.3em 0}
+.katex{font-size:1.03em}
+@media(max-width:600px){body{font-size:15.5px}main{padding:26px 16px 60px}table{display:block;overflow-x:auto}}
+</style>
+</head>
+<body>
+<main>
+<p class="meta">FAST-LIO2 推导笔记 · 修订版 · 核查日期 2026-12-05 · <a href="../index.html">返回主文档</a></p>
+<h1>推导核查与修订报告</h1>
+<p class="lead">本页记录对中文主文档与两篇补充文档的独立核查、已修正问题、以及最终验证方式。核查以“右扰动、固定外参、17 维误差状态、重力 $S^2$ 两个角坐标”的约定为基准，并用数值复算与官方源码逐项比对。英文版以修正后的中文版为准。</p>
+
+<h2>1. 结论</h2>
+<div class="box box--soft">
+<ul>
+<li><strong>核心公式全部复算通过：</strong>$F$、$G$、$\Phi$、$Q_d$、$H_j$、迭代 MAP 更新、$e=Kr+(KH-I)\tilde d$、后验协方差、分块零偏增益、17/23/24 维对应，以及 §3.4 的全部数值。</li>
+<li><strong>没有发现导致结果错误的 blocker。</strong> 发现并修正了 3 处 major 级论证/定义问题、1 处 medium 级尺度声明问题，以及若干表述、编号和链接问题。</li>
+<li><strong>最终稿的 28 个证明块通过 KaTeX 解析：</strong>全文 1906 条公式 0 条语法错误；英文版采用同一套 KaTeX 与本地字体。</li>
+<li><strong>旧核查页的 13 条意见已全部落实到当前版本；</strong>旧页作为历史归档保留。</li>
+</ul>
+</div>
+
+<h2>2. 修正记录</h2>
+<table>
+<thead><tr><th>编号</th><th>位置</th><th>问题</th><th>修正</th><th>状态</th></tr></thead>
+<tbody>
+<tr><td>M1</td><td>§6.6</td><td>后验协方差的“Schur 补证明”中增广矩阵写错，且对观测块取 Schur 补得不到所声称的信息矩阵。</td><td>改写为先验–量测联合协方差的 Schur 补，并补充联合信息矩阵 / KKT 矩阵两种正确写法。最终公式不变。</td><td><span class="tag tag--fixed">已修正</span></td></tr>
+<tr><td>M2</td><td>§4.1.1</td><td>“$\eta_p=0$”只对源码的欧拉噪声注入成立，对本章精确积分定义不成立。</td><td>区分欧拉注入与精确积分，并给出 $Q_{d,pp}=\frac13\hat RQ_{c,aa}\hat R^\top\Delta t^3+O(\Delta t^4)$。</td><td><span class="tag tag--fixed">已修正</span></td></tr>
+<tr><td>M3</td><td>补充材料 §0</td><td>误称主文档使用归一化切基 $E=B_g/g_0$，与主文档 §2.6 矛盾，可能诱导 $g_0^2\approx96$ 倍的错误换算。</td><td>改为“与主文档同一角度坐标约定”，仅在条件句中保留换基写法。</td><td><span class="tag tag--fixed">已修正</span></td></tr>
+<tr><td>M4</td><td>§7.5</td><td>“正零偏造成正位置漂移”按字面读会反号。</td><td>改为“$b_a$ 的正误差使名义位置偏高，故 $\delta p<0$，从而 $P_{p,b_a}<0$”。</td><td><span class="tag tag--fixed">已修正</span></td></tr>
+<tr><td>M5</td><td>§3.5</td><td>“点面残差对姿态很敏感”缺少力臂限定。</td><td>补充 $\|H_{j,\theta}\|\le\|\mathbf q_j\|$，并说明近点、法向单一场景的退化。</td><td><span class="tag tag--fixed">已修正</span></td></tr>
+<tr><td>M6</td><td>§6.7 / Q9</td><td>停止条件未提代码的强制收敛分支与最后一轮无效观测。</td><td>补充 <span class="mono">t==0 &amp;&amp; i==maximum_iter-2</span> 强制置真与 <span class="mono">continue</span> 的边界。</td><td><span class="tag tag--fixed">已修正</span></td></tr>
+<tr><td>M7</td><td>§2.11 / 补充 §0.1</td><td>“$Q$ 是离散输入协方差”可以有差 $h^2$ 的两种读法。</td><td>明确为区间平均输入的协方差 $\operatorname{Cov}(\bar w)=Q_c/\Delta t$，并给出已积分增量的等价写法。</td><td><span class="tag tag--fixed">已修正</span></td></tr>
+<tr><td>M8</td><td>§6.4 表</td><td><span class="mono">B_x(g)</span> 记号未定义。</td><td>改为 $B_x(\hat g_\kappa)$ 并说明在当前名义重力处构造。</td><td><span class="tag tag--fixed">已修正</span></td></tr>
+<tr><td>M9</td><td>§7.6</td><td>$(P_{bb})^{-1}$ 应指后验边缘信息。</td><td>改为 $(P_{bb}^+)^{-1}$，并说明 $\Lambda=\Lambda^+=(P^+)^{-1}$。</td><td><span class="tag tag--fixed">已修正</span></td></tr>
+<tr><td>M10</td><td>§1.1 / §2.6</td><td>源码重力模长为 9.809 而非 9.81。</td><td>加注：源码 <span class="mono">S2&lt;double, 98090, 10000, 1&gt;</span> 为 9.809；书写值 9.81 不影响公式。</td><td><span class="tag tag--note">已加注</span></td></tr>
+<tr><td>M11</td><td>§1.4.1</td><td><span class="mono">vee</span> 的定义漏了因子 $1/2$，使 $\operatorname{vee}([\mathbf u]_\times)=2\mathbf u$，与同页恒等式及后面的 $\operatorname{Log}$ 公式相差 2 倍。</td><td>改为 $\operatorname{vee}(A)=\tfrac12[A_{32}-A_{23},A_{13}-A_{31},A_{21}-A_{12}]^\top$；此时 $\operatorname{vee}([\mathbf u]_\times)=\mathbf u$，$\operatorname{Log}$ 公式与 §6.2 同步正确。</td><td><span class="tag tag--fixed">已修正</span></td></tr>
+<tr><td>M12</td><td>§6.7 / Q9</td><td>原文称强制置真的 <span class="mono">converge</span> 会让“两次计数”中的一次不真实。核对源码后确认：强制标志只影响下一轮 <span class="mono">h_share_model</span> 的最近邻重搜索，不参与 <span class="mono">t</span> 的累计。</td><td>改为“该标志供 <span class="mono">h_share_model</span> 决定最后一轮是否重新搜索最近邻，不参与计数”；停止条件仍按累计阈值轮次解释。</td><td><span class="tag tag--fixed">已修正</span></td></tr>
+<tr><td>F-06</td><td>§10</td><td>曾怀疑 arXiv 编号与标题错配。</td><td>复核确认：1711.02508 为 <em>Quaternion kinematics for the error-state Kalman filter</em>，1812.01537 为 <em>A micro Lie theory</em>；原条目正确，未改。</td><td><span class="tag tag--note">非错误</span></td></tr>
+<tr><td>F-07</td><td>§6</td><td>“式（205）/（206）/（232）/（233）/（305）–（308）”等编号在网页中不存在。</td><td>改为文字引用（如“MAP 代价”“先验残差的一阶展开”“重置雅可比”），并修正“图里”为“上式”。</td><td><span class="tag tag--fixed">已修正</span></td></tr>
+</tbody>
+</table>
+<p class="meta">说明：M1、M3、M11 为 major，M2 为 medium；M4–M7 为 minor，M8–M10、M12 为 nit。所有修改只涉及论证、限定条件、记号或链接，不改变任何最终公式与数值。</p>
+
+<h2>3. 独立复算与源码核对</h2>
+<div class="box">
+<h3>3.1 数值复算</h3>
+<p>§3.4 的一维算例用 numpy 独立复算，全部一致：$S=0.0103$，$K=(0.990291,1.951456,-1.941748)^\top$，$\hat b_a=0.194175$，$\sigma_p^+=0.009951$，$\sigma_{b_a}^+=0.034133$；短式 $P^+=(I-KH)P$ 与 Joseph 形式在 $10^{-13}$ 内相等；解处代价梯度为零。</p>
+<h3>3.2 恒等式与有限差分</h3>
+<p>$J_r,J_r^{-1}$ 与积分定义及显式逆一致（误差 $&lt;10^{-11}$）；$\partial\operatorname{Log}(R\operatorname{Exp}(\delta\theta))/\partial\delta\theta|_0=J_r^{-1}(\phi)$ 的中心差分误差 $2.7\times10^{-10}$；$H_j$ 与观测函数中心差分的最大偏差 $1.7\times10^{-9}$；$B_x,B_g$ 的正交性、尺度与一阶展开全部通过。</p>
+<h3>3.3 官方源码</h3>
+<p>逐项核对了 <span class="mono">hku-mars/FAST_LIO</span> 的 <span class="mono">use-ikfom.hpp</span>、<span class="mono">esekfom.hpp</span>、<span class="mono">IMU_Processing.hpp</span>、<span class="mono">laserMapping.cpp</span> 与 <span class="mono">S2.hpp</span>：<span class="mono">get_f</span> 24 维、<span class="mono">df_dx</span> $24\times23$、<span class="mono">df_dw</span> $24\times12$、<span class="mono">h_x</span> $N\times12$、姿态块 <span class="mono">seg_SO3=-f·dt</span> 与 <span class="mono">A_matrix</span> 预乘、<span class="mono">(dt*f_w)Q(dt*f_w)ᵀ</span>、迭代循环与停止条件、<span class="mono">L_</span> 与 <span class="mono">dx_new</span> 的变换均与正文一致。</p>
+</div>
+
+<h2>4. 结构变更</h2>
+<ul>
+<li><strong>新增 §1.4：</strong>R 的旋转映射——Rodrigues 公式、对数映射、左右雅可比、矩阵指数导数引理与一阶 BCH，均在首次出现处给出证明。</li>
+<li><strong>证明折叠：</strong>28 个证明/推导块改为 <span class="mono">&lt;details&gt;</span>，默认折叠；支持一键展开/收起、深链自动展开、打印前自动展开。</li>
+<li><strong>去重：</strong>协方差递推、交叉项、$\operatorname{Log}$ 反解、$J_r$ 链式推导、Woodbury、$(KH-I)\tilde d$ 代数等在首次出现处保留完整证明，后文改为简短回顾 + 锚点链接。</li>
+<li><strong>补充文档索引：</strong>在 §2.6、§2.9、§2.10、§4.2、§5.2 等首次需要处加入指向两篇补充文档的索引框。</li>
+<li><strong>原始版本存档：</strong>修订前文档以 <span class="mono">index_org.html</span> 原样保留；根目录的两个兼容重定向页保证其中旧的补充文档链接仍可用。</li>
+<li><strong>双语与仓库化：</strong>中文 <span class="mono">index.html</span> 与英文 <span class="mono">en/index.html</span> 共用 <span class="mono">assets/main.css</span>、<span class="mono">assets/main.js</span> 与本地 KaTeX。</li>
+</ul>
+
+<h2>5. 验证方式</h2>
+<ol>
+<li>用 HTML 解析器检查标签闭合、重复 id、锚点与本地链接。</li>
+<li>用本地 KaTeX 对全部公式做 <span class="mono">throwOnError</span> 解析：中文版 1906 条、补充文档 583 + 277 条，全部通过。</li>
+<li>英文版按片段检查：HTML 标签序列一致、数学符号一致（仅 <span class="mono">\text{}</span> 内文字本地化）、无残留中文（语言切换标签除外）。</li>
+<li>数值复算脚本与源码比对记录保存在维护者的本地工作目录；读者可按正文公式与官方源码自行复核。</li>
+</ol>
+
+<div class="box box--soft">
+<p><strong>English summary.</strong> This page records the independent review of the Chinese notes. All core formulas were re-derived and checked numerically; no result-changing error was found. Three major proof/definition statements and several wording, numbering and link issues were fixed. The final version adds a self-contained §1.4 on the SO(3) exponential map (Rodrigues formula, logarithm, left/right Jacobians, matrix-exponential derivative, first-order BCH), folds 28 proofs into collapsible blocks, replaces repeated derivations with anchors, and indexes both Chinese supplements at their first point of use. The English edition is translated from the corrected Chinese edition.</p>
+</div>
+
+<p class="meta">相关：<a href="../index.html">中文主文档</a> · <a href="../en/index.html">English edition</a> · <a href="../index_org.html">修订前原始版本（index_org.html）</a> · <a href="archive/math-audit-2026-11.html">历史核查归档</a></p>
+</main>
+<script src="../katex/katex.min.js"></script>
+<script src="../katex/contrib/auto-render.min.js"></script>
+<script>renderMathInElement(document.querySelector('main'),{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false},{left:'\\(',right:'\\)',display:false},{left:'\\[',right:'\\]',display:true}],throwOnError:false});</script>
+</body>
+</html>

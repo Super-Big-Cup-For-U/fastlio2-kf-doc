@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>白噪声与过程噪声协方差：从 Wiener 过程到 Q_d</title>
+<link rel="stylesheet" href="../katex/katex.min.css">
+<style>
+:root{
+  --bg:#f6f3ec;
+  --paper:#fffdf8;
+  --ink:#172a32;
+  --muted:#65736f;
+  --teal:#2f6f68;
+  --teal-2:#3e8a80;
+  --rust:#a65b3f;
+  --gold:#b8892c;
+  --line:#dfe5df;
+  --code-bg:#10232b;
+  --code-ink:#dce9e6;
+  --sans:"Source Han Sans SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+  --serif:"Source Han Serif SC","Noto Serif SC","Songti SC","SimSun",serif;
+  --mono:"Cascadia Code","JetBrains Mono","Consolas",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(900px 500px at 10% -10%,rgba(63,138,128,.10),transparent 60%),
+    radial-gradient(700px 420px at 100% 0%,rgba(184,137,44,.10),transparent 55%),
+    var(--bg);
+  color:var(--ink);font-family:var(--serif);font-size:16.5px;line-height:1.9;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+}
+.hero{
+  background:linear-gradient(135deg,#0c2028 0%,#12313a 55%,#0a1d24 100%);
+  color:#f7f2e7;padding:54px 28px 42px;position:relative;overflow:hidden;
+}
+.hero::after{
+  content:"";position:absolute;right:-110px;top:-120px;width:420px;height:420px;border-radius:50%;
+  background:radial-gradient(circle,rgba(230,184,106,.20),transparent 65%);
+}
+.hero__inner{max-width:1060px;margin:0 auto;position:relative;z-index:1}
+.eyebrow{font-family:var(--sans);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#d8b36d;margin-bottom:14px}
+.hero h1{font-family:var(--sans);font-size:clamp(30px,4.2vw,46px);line-height:1.25;margin:0 0 16px;font-weight:800;letter-spacing:-.03em}
+.hero h1 em{font-style:normal;color:#e6b86a}
+.hero p{max-width:820px;color:#c5d5d1;margin:0;font-size:16.5px}
+.pills{display:flex;flex-wrap:wrap;gap:9px;margin-top:22px}
+.pill{font-family:var(--sans);font-size:12px;border:1px solid rgba(230,184,106,.38);color:#f1ddb0;border-radius:999px;padding:5px 11px;background:rgba(230,184,106,.07)}
+.wrap{max-width:1180px;margin:0 auto;padding:34px 24px 80px;display:grid;grid-template-columns:235px minmax(0,850px);gap:44px;justify-content:center}
+.toc{position:sticky;top:22px;align-self:start;font-family:var(--sans);font-size:13px;line-height:1.65;color:var(--muted)}
+.toc__title{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8c9a95;margin-bottom:12px}
+.toc a{display:block;color:#53635e;text-decoration:none;padding:6px 0 6px 12px;border-left:2px solid transparent}
+.toc a:hover{color:var(--teal);border-left-color:var(--teal)}
+.toc .back{display:inline-block;margin-top:16px;color:var(--teal);text-decoration:none;font-weight:700}
+main{min-width:0}
+.section{margin:0 0 50px;scroll-margin-top:22px}
+.kicker{font-family:var(--sans);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal);font-weight:700;margin-bottom:8px}
+h2{font-family:var(--sans);font-size:clamp(23px,3vw,30px);line-height:1.38;letter-spacing:-.02em;margin:0 0 14px;font-weight:800;color:#142a32}
+h3{font-family:var(--sans);font-size:19px;line-height:1.45;margin:26px 0 8px;color:#203b43;font-weight:800}
+h4{font-family:var(--sans);font-size:15.5px;margin:22px 0 6px;color:#2a464e;font-weight:800}
+p{margin:10px 0 14px}
+ul,ol{margin:10px 0 16px;padding-left:1.35em}
+li{margin:5px 0}
+a{color:var(--teal)}
+.lead{font-size:17.3px;color:#344b50;line-height:1.95}
+.equation{position:relative;margin:18px 0 14px;padding:16px 46px 15px 18px;background:#fffefa;border:1px solid var(--line);border-radius:12px;overflow-x:auto;box-shadow:0 8px 22px rgba(24,38,47,.035)}
+.equation .katex-display{margin:.15em 0}
+.eq-tag{position:absolute;right:12px;top:12px;font-family:var(--mono);font-size:10.5px;color:#95a39d;background:#f5f7f4;border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+.callout{background:#fbfaf4;border:1px solid #ded8c8;border-left:4px solid var(--gold);border-radius:9px;padding:14px 18px;margin:18px 0;font-size:15.3px}
+.callout__label{font-family:var(--sans);font-weight:800;font-size:13px;color:#8f6a2a;margin-bottom:5px}
+.callout--proof{background:#f6fbf8;border-color:#cfe3d8;border-left-color:var(--teal)}
+.callout--proof .callout__label{color:var(--teal)}
+.callout--warn{background:#fff8f4;border-color:#efd6c7;border-left-color:var(--rust)}
+.callout--warn .callout__label{color:var(--rust)}
+.table-wrap{overflow-x:auto;margin:16px 0 18px;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+table{width:100%;border-collapse:collapse;font-family:var(--sans);font-size:13.5px;line-height:1.65}
+th,td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:#eef4ef;color:#24433d;font-weight:800}
+tr:last-child td{border-bottom:0}
+code{font-family:var(--mono);font-size:.88em;background:#f0f3ef;padding:1px 5px;border-radius:4px}
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:9px;padding:14px 16px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.7}
+kbd{font-family:var(--mono);font-size:.85em;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:1px 5px;background:#fff}
+.summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}
+.summary-card{background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:13px 15px}
+.summary-card b{font-family:var(--sans);color:var(--teal);font-size:13px}
+footer{max-width:900px;margin:0 auto;padding:0 26px 60px;color:var(--muted);font-family:var(--sans);font-size:13px}
+@media(max-width:900px){
+  .wrap{grid-template-columns:1fr;padding:26px 18px 60px}
+  .toc{position:static;border-bottom:1px solid var(--line);padding-bottom:14px}
+  .toc a{display:inline-block;margin-right:12px;border-left:0;padding:3px 0}
+  .summary-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="hero__inner">
+    <div class="eyebrow">FAST-LIO2 · Stochastic Process Note</div>
+    <h1>白噪声与过程噪声协方差<br><em>从 Wiener 过程到 \(Q_d\)</em></h1>
+    <p>解释 \(\mathbb E[\mathbf w(s)\mathbf w(u)^\top]=Q_c(s)\delta(s-u)\) 从哪里来，为什么双重积分会变成单重积分，以及 FAST-LIO 的高频 IMU 离散实现与连续公式究竟是什么关系。</p>
+    <div class="pills">
+      <span class="pill">Wiener 过程</span>
+      <span class="pill">白噪声</span>
+      <span class="pill">Itô 等距</span>
+      <span class="pill">过程噪声</span>
+      <span class="pill">Q_d</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc__title">Contents</div>
+    <a href="#question">0. 先看问题</a>
+    <a href="#wiener">1. Wiener 过程</a>
+    <a href="#white">2. 白噪声的定义</a>
+    <a href="#delta">3. δ 相关从哪来</a>
+    <a href="#integral">4. 噪声积分的协方差</a>
+    <a href="#fastlio">5. FAST-LIO 中的对应</a>
+    <a href="#properties">6. 白噪声的性质</a>
+    <a href="#example">7. 一个标量例子</a>
+    <a href="#pitfalls">8. 常见误区</a>
+    <a href="#summary">9. 总结</a>
+    <a class="back" href="../index.html#s4">← 返回主文档 §4</a>
+    <a class="back" href="discretization_phi.html#covariance">← 离散化专题 §7</a>
+  </nav>
+
+  <main>
+    <section class="section" id="question">
+      <div class="kicker">00 / Why</div>
+      <h2>先看问题：为什么白噪声要用 δ 函数</h2>
+      <p class="lead">线性误差方程写成</p>
+      <div class="equation">$$\dot{\delta\mathbf x}=F(t)\delta\mathbf x+G(t)\mathbf w(t).$$</div>
+      <p>其中 \(\mathbf w(t)\) 是过程噪声。一个自然的想法是：噪声在每一时刻有一个方差，直接对时间积分即可。但连续白噪声不是普通随机函数，它的逐点方差是无穷大；有意义的量是它在小区间上的积分。</p>
+      <p>因此我们不说“\(\mathbf w(t)\) 在 \(t\) 点的方差是多少”，而说它的相关函数是</p>
+      <div class="equation">$$\boxed{
+      \mathbb E[\mathbf w(s)]=\mathbf 0,
+      \qquad
+      \mathbb E[\mathbf w(s)\mathbf w(u)^\top]
+      =
+      Q_c(s)\delta(s-u).
+      }$$
+      <span class="eq-tag">白噪声模型</span></div>
+      <p>下面从 Wiener 过程出发把这个式子推出来，并说明它如何进入 \(Q_d\)。</p>
+    </section>
+
+    <section class="section" id="wiener">
+      <div class="kicker">01 / Wiener process</div>
+      <h2>Wiener 过程：白噪声的积分</h2>
+      <p>标量 Wiener 过程 \(W(t)\)（布朗运动）满足：</p>
+      <ul>
+        <li>\(W(0)=0\)；</li>
+        <li>增量 \(W(t)-W(s)\) 服从零均值高斯分布；</li>
+        <li>不重叠区间的增量相互独立；</li>
+        <li>\(\operatorname{Var}(W(t)-W(s))=q(t-s)\)；</li>
+        <li>样本路径连续但几乎处处不可微。</li>
+      </ul>
+      <p>对向量 Wiener 过程，增量的协方差由谱密度矩阵 \(Q_c\) 给出：</p>
+      <div class="equation">$$\Delta\mathbf W=\mathbf W(t+\Delta t)-\mathbf W(t),
+      \qquad
+      \mathbb E[\Delta\mathbf W\Delta\mathbf W^\top]
+      =
+      Q_c\Delta t.$$
+      <span class="eq-tag">增量</span></div>
+            <div class="callout callout--proof">
+        <div class="callout__label">\(\Delta\mathbf W\) 的协方差是怎么来的</div>
+        <p>这条式子不是额外假设，而是 Wiener 增量定义与白噪声积分的结果。</p>
+        <p>由白噪声是 Wiener 过程的形式导数：</p>
+        <div class="equation">$$\Delta\mathbf W
+        =
+        \mathbf W(t+\Delta t)-\mathbf W(t)
+        =
+        \int_t^{t+\Delta t}\mathbf w(s)\,\mathrm ds.$$
+        <span class="eq-tag">增量积分</span></div>
+        <p>两边取协方差：</p>
+        <div class="equation">$$\begin{aligned}
+        \mathbb E[\Delta\mathbf W\Delta\mathbf W^\top]
+        &=
+        \mathbb E\left[
+        \left(\int_t^{t+\Delta t}\mathbf w(s)\,\mathrm ds\right)
+        \left(\int_t^{t+\Delta t}\mathbf w(u)\,\mathrm du\right)^\top
+        \right]\\
+        &=
+        \int_t^{t+\Delta t}\!\int_t^{t+\Delta t}
+        \mathbb E[\mathbf w(s)\mathbf w(u)^\top]
+        \,\mathrm du\,\mathrm ds\\
+        &=
+        \int_t^{t+\Delta t}\!\int_t^{t+\Delta t}
+        Q_c\,\delta(s-u)
+        \,\mathrm du\,\mathrm ds\\
+        &=
+        \boxed{Q_c\Delta t}.
+        \end{aligned}$$
+        <span class="eq-tag">协方差</span></div>
+        <p>也可以直接从独立增量理解。把 \(\Delta t\) 分成 \(N\) 个小段，每段长度 \(\Delta t/N\)：</p>
+        <div class="equation">$$\Delta\mathbf W
+        =
+        \Delta\mathbf W_1+\Delta\mathbf W_2+\cdots+\Delta\mathbf W_N.$$
+        <span class="eq-tag">分段</span></div>
+        <p>各小段独立、零均值，所以协方差可以直接相加：</p>
+        <div class="equation">$$\operatorname{Cov}(\Delta\mathbf W)
+        =
+        \sum_{i=1}^{N}
+        Q_c\frac{\Delta t}{N}
+        =
+        Q_c\Delta t.$$
+        <span class="eq-tag">相加</span></div>
+        <p>这就是方差对时间线性增长的原因：时间越长，独立小段越多。</p>
+
+        <h4>\(Q_c\) 到底是什么</h4>
+        <p>\(Q_c\) 是连续噪声的<strong>谱密度矩阵</strong>，不是“一步的协方差”。</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>符号</th><th>维数</th><th>含义</th></tr></thead>
+            <tbody>
+              <tr><td>\(Q_c\)</td><td>\(12\times12\)</td><td>连续噪声强度/谱密度；对称半正定。</td></tr>
+              <tr><td>\(Q_c\Delta t\)</td><td>\(12\times12\)</td><td>一个 \(\Delta t\) 区间内噪声增量的协方差。</td></tr>
+              <tr><td>\(Q_d\)</td><td>\(17\times17\)</td><td>经过 \(G\) 和 \(\Phi\) 后，进入状态的过程噪声协方差。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>可以把它理解成：</p>
+        <ul>
+          <li>\(Q_c\) 是“每秒注入多少方差”；</li>
+          <li>\(Q_c\Delta t\) 是“这一小步实际注入多少方差”；</li>
+          <li>\(Q_d\) 是这些输入噪声经过状态映射后的结果。</li>
+        </ul>
+        <p>\(Q_c\) 的对角元是各组噪声的强度；非对角元表示不同噪声通道之间的相关。若四组 IMU 噪声相互独立，\(Q_c\) 可以取块对角矩阵，但这不是必须的。</p>
+        <p>源码参数 <code>gyr_cov</code>、<code>acc_cov</code>、<code>b_gyr_cov</code>、<code>b_acc_cov</code> 对应四组输入噪声的强度；代码中的 <code>Q</code> 是否已经是离散输入协方差，取决于参数如何标定，不能默认 \(Q=Q_c\)。</p>
+      </div>
+
+
+<p>如果 \(Q_c\) 随时间变化，则更一般地</p>
+      <div class="equation">$$\mathbb E[\Delta\mathbf W_i\Delta\mathbf W_j^\top]
+      =
+      \delta_{ij}\int_{t_i}^{t_{i+1}}Q_c(s)\,\mathrm ds.$$
+      <span class="eq-tag">时变</span></div>
+      <p>零均值 Wiener 过程的协方差是</p>
+      <div class="equation">$$\boxed{
+      \mathbb E[\mathbf W(t)\mathbf W(s)^\top]
+      =
+      \int_0^{\min(t,s)}Q_c(\tau)\,\mathrm d\tau.
+      }$$
+      <span class="eq-tag">协方差核</span></div>
+      <p>当 \(Q_c\) 为常数时，就是</p>
+      <div class="equation">$$\mathbb E[\mathbf W(t)\mathbf W(s)^\top]
+      =
+      Q_c\min(t,s).$$
+      <span class="eq-tag">常系数</span></div>
+    </section>
+
+    <section class="section" id="white">
+      <div class="kicker">02 / White noise</div>
+      <h2>白噪声：Wiener 过程的形式导数</h2>
+      <p>定义</p>
+      <div class="equation">$$\mathbf w(t)=\frac{\mathrm d\mathbf W(t)}{\mathrm d t}.$$
+      <span class="eq-tag">形式导数</span></div>
+      <p>因为 \(W(t)\) 几乎处处不可微，\(\mathbf w(t)\) 不是普通函数，而是广义随机过程。工程上把它当作“噪声的瞬时强度”，但所有有意义的计算都要通过积分。</p>
+      <p>对协方差核求混合偏导：</p>
+      <div class="equation">$$\begin{aligned}
+      \mathbb E[\mathbf w(t)\mathbf w(s)^\top]
+      &=
+      \frac{\partial^2}{\partial t\,\partial s}
+      \mathbb E[\mathbf W(t)\mathbf W(s)^\top]\\
+      &=
+      \frac{\partial^2}{\partial t\,\partial s}
+      \int_0^{\min(t,s)}Q_c(\tau)\,\mathrm d\tau.
+      \end{aligned}$$
+      <span class="eq-tag">求导</span></div>
+      <p>而</p>
+      <div class="equation">$$\frac{\partial^2}{\partial t\,\partial s}\min(t,s)
+      =
+      \delta(t-s).$$
+      <span class="eq-tag">分布导数</span></div>
+      <p>所以</p>
+      <div class="equation">$$\boxed{
+      \mathbb E[\mathbf w(t)\mathbf w(s)^\top]
+      =
+      Q_c(t)\delta(t-s).
+      }$$
+      <span class="eq-tag">白噪声</span></div>
+      <p>这个式子表达的是：不同时刻不相关；同一时刻的相关性无限集中，但积分后是有限的。</p>
+      <h3>2.1 从 Wiener 协方差到 δ 相关的完整推导</h3>
+      <p>前面的混合偏导写法已经给出结论。这里把每一步展开，说明 δ 相关不是额外假设，而是 Wiener 协方差 + 形式导数 + δ 的分布导数共同得到的结果。</p>
+
+      <h4>2.1.1 先求 Wiener 过程的协方差</h4>
+      <p>设 \(t\le u\)。把 \(W(u)\) 拆成</p>
+      <div class="equation">$$W(u)=W(t)+\big(W(u)-W(t)\big).$$
+      <span class="eq-tag">拆分</span></div>
+      <p>于是</p>
+      <div class="equation">$$\begin{aligned}
+      \mathbb E[W(t)W(u)]
+      &=
+      \mathbb E\left[W(t)\big(W(t)+W(u)-W(t)\big)\right]\\
+      &=
+      \mathbb E[W(t)^2]
+      +
+      \mathbb E\left[W(t)\big(W(u)-W(t)\big)\right].
+      \end{aligned}$$
+      <span class="eq-tag">展开</span></div>
+      <p>因为 \(W(t)\) 与未来增量 \(W(u)-W(t)\) 独立，且增量均值为零，所以交叉项为 0。因此</p>
+      <div class="equation">$$\mathbb E[W(t)W(u)]
+      =
+      \mathbb E[W(t)^2]
+      =
+      Q_ct.$$
+      <span class="eq-tag">前段</span></div>
+      <p>当 \(u\le t\) 时同理。因此</p>
+      <div class="equation">$$\boxed{
+      \mathbb E[\mathbf W(t)\mathbf W(u)^\top]
+      =
+      Q_c\min(t,u).
+      }$$
+      <span class="eq-tag">Wiener 协方差</span></div>
+
+      <h4>2.1.2 对时间求混合偏导</h4>
+      <p>白噪声是形式导数：</p>
+      <div class="equation">$$\mathbf w(t)=\frac{\mathrm d\mathbf W(t)}{\mathrm dt}.$$
+      <span class="eq-tag">形式导数</span></div>
+      <p>因此协方差是二阶混合偏导：</p>
+      <div class="equation">$$\mathbb E[\mathbf w(t)\mathbf w(u)^\top]
+      =
+      \frac{\partial^2}{\partial t\,\partial u}
+      \mathbb E[\mathbf W(t)\mathbf W(u)^\top]
+      =
+      Q_c\,
+      \frac{\partial^2}{\partial t\,\partial u}
+      \min(t,u).$$
+      <span class="eq-tag">混合偏导</span></div>
+      <p>先对 \(t\) 求导：</p>
+      <div class="equation">$$\frac{\partial}{\partial t}\min(t,u)
+      =
+      \begin{cases}
+      1,&t \lt u,\\
+      0,&t \gt u,
+      \end{cases}
+      =
+      H(u-t),$$
+      <span class="eq-tag">Heaviside</span></div>
+      <p>在 \(t=u\) 处 \(\min(t,u)\) 本身不可导，但该点测度为零，不影响积分；取哪一侧的阶跃值也不改变分布导数。</p>
+      <p>其中 \(H\) 是 Heaviside 阶跃函数。再对 \(u\) 求导：</p>
+      <div class="equation">$$\frac{\partial}{\partial u}H(u-t)
+      =
+      \delta(u-t).$$
+      <span class="eq-tag">阶跃导数</span></div>
+      <p>所以</p>
+      <div class="equation">$$\boxed{
+      \mathbb E[\mathbf w(t)\mathbf w(u)^\top]
+      =
+      Q_c\delta(t-u).
+      }$$
+      <span class="eq-tag">白噪声</span></div>
+
+      <h4>2.1.3 用有限差分看极限</h4>
+      <p>定义白噪声的有限差分近似：</p>
+      <div class="equation">$$\mathbf w_\varepsilon(t)
+      =
+      \frac{\mathbf W(t+\varepsilon)-\mathbf W(t)}{\varepsilon}.$$
+      <span class="eq-tag">差分</span></div>
+      <p>它的协方差为</p>
+      <div class="equation">$$\begin{aligned}
+      &\mathbb E[\mathbf w_\varepsilon(t)\mathbf w_\varepsilon(u)^\top]\\
+      &=
+      \frac{Q_c}{\varepsilon^2}
+      \big[
+      \min(t+\varepsilon,u+\varepsilon)
+      -\min(t+\varepsilon,u)\\
+      &\qquad\qquad
+      -\min(t,u+\varepsilon)
+      +\min(t,u)
+      \big].
+      \end{aligned}$$
+      <span class="eq-tag">差分协方差</span></div>
+      <p>它的行为是：</p>
+      <ul>
+        <li>当 \(|t-u|>\varepsilon\) 时，两个区间不重叠，结果为 0；</li>
+        <li>当 \(|t-u|<\varepsilon\) 时，两个区间有重叠，结果约为 \(Q_c/\varepsilon\)；</li>
+        <li>对 \(u\) 积分时，总权重仍为 \(Q_c\)。</li>
+      </ul>
+      <p>因此当 \(\varepsilon\to0\)：</p>
+      <div class="equation">$$\mathbb E[\mathbf w_\varepsilon(t)\mathbf w_\varepsilon(u)^\top]
+      \longrightarrow
+      Q_c\delta(t-u).$$
+      <span class="eq-tag">极限</span></div>
+
+      <h4>2.1.4 用测试函数严格定义</h4>
+      <p>δ 不是普通函数，严格定义要通过它与测试函数的内积。定义</p>
+      <div class="equation">$$\langle\mathbf w,\mathbf f\rangle
+      =
+      \int\mathbf w(t)^\top\mathbf f(t)\,\mathrm dt.$$
+      <span class="eq-tag">内积</span></div>
+      <p>白噪声协方差核 \(Q_c\delta(t-u)\) 的含义是：对任意测试函数 \(\mathbf f,\mathbf g\)，</p>
+      <div class="equation">$$\boxed{
+      \mathbb E[\langle\mathbf w,\mathbf f\rangle
+      \langle\mathbf w,\mathbf g\rangle]
+      =
+      \int\mathbf f(t)^\top Q_c\,\mathbf g(t)\,\mathrm dt.
+      }$$
+      <span class="eq-tag">核定义</span></div>
+      <p>这个式子反过来就定义了协方差核：</p>
+      <div class="equation">$$\mathbb E[\mathbf w(t)\mathbf w(u)^\top]
+      =
+      Q_c\delta(t-u).$$
+      <span class="eq-tag">等价</span></div>
+      <p>它不要求在某个点计算 \(\delta(0)\)，只要求在积分号下作用。</p>
+
+      <h4>2.1.5 离散白噪声的极限</h4>
+      <p>把时间分成小段 \(\Delta t\)，令</p>
+      <div class="equation">$$\mathbf w_i
+      =
+      \frac{\Delta\mathbf W_i}{\Delta t}.$$
+      <span class="eq-tag">离散</span></div>
+      <p>则</p>
+      <div class="equation">$$\mathbb E[\mathbf w_i\mathbf w_j^\top]
+      =
+      \frac{Q_c}{\Delta t}\delta_{ij}.$$
+      <span class="eq-tag">离散协方差</span></div>
+      <p>当 \(\Delta t\to0\)：</p>
+      <div class="equation">$$\frac{1}{\Delta t}\delta_{ij}
+      \longrightarrow
+      \delta(t-u),$$
+      <span class="eq-tag">连续极限</span></div>
+      <p>所以</p>
+      <div class="equation">$$\frac{Q_c}{\Delta t}\delta_{ij}
+      \longrightarrow
+      Q_c\delta(t-u).$$
+      <span class="eq-tag">极限</span></div>
+
+      <div class="callout callout--proof">
+        <div class="callout__label">这一步的结论</div>
+        <p>δ 相关来自三件事：Wiener 过程的协方差是 \(Q_c\min(t,u)\)；白噪声是它的形式导数；\(\min(t,u)\) 的混合二阶偏导在分布意义下是 \(\delta(t-u)\)。它不是从普通函数逐点求值得到的，而是从积分作用定义的。</p>
+      </div>
+
+
+      <div class="callout callout--warn">
+        <div class="callout__label">重要</div>
+        <p>\(\delta(t-s)\) 不是普通函数。不能问“\(t=s\) 时 \(\mathbf w\) 的方差是多少”；正确的量是 \(\int_{t_1}^{t_2}\mathbf w(s)\,\mathrm ds\) 的方差。</p>
+      </div>
+    </section>
+
+    <section class="section" id="delta">
+      <div class="kicker">03 / Delta correlation</div>
+      <h2>δ 相关从哪来：离散增量取极限</h2>
+      <p class="lead">如果 δ 函数不直观，可以先完全不管它，只看“每个小时间格里发生了一次随机踢”。连续白噪声的很多反直觉之处，用这个小格图景都能解释。</p>
+
+      <h3>3.1 把时间切成小格：每格踢一次</h3>
+      <p>假设每经过 \(\Delta t\) 秒，系统受到一次随机踢：</p>
+      <div class="equation">$$\Delta W_i
+      =
+      \text{第 }i\text{ 个小格内的累计噪声}.$$
+      <span class="eq-tag">小格</span></div>
+      <p>白噪声模型假设：</p>
+      <ul>
+        <li>每个小格的踢相互独立；</li>
+        <li>均值为零；</li>
+        <li>方差与时间长度成正比：
+          \[
+          \operatorname{Var}(\Delta W_i)=Q_c\Delta t.
+          \]
+        </li>
+      </ul>
+      <p>例如 \(Q_c=0.01\)、\(\Delta t=0.005\,\mathrm s\)，则</p>
+      <div class="equation">$$\operatorname{Var}(\Delta W_i)
+      =
+      0.01\times0.005
+      =
+      5\times10^{-5},
+      \qquad
+      \operatorname{std}(\Delta W_i)\approx0.00707.$$
+      <span class="eq-tag">数值</span></div>
+      <p>这里的 \(\Delta W_i\) 是“这一小段时间内的累计噪声”，它的方差是有限的。</p>
+
+      <h3>3.2 “瞬时噪声”的方差为什么是无穷大</h3>
+      <p>如果把累计噪声除以时间，得到近似的瞬时噪声：</p>
+      <div class="equation">$$w_i=\frac{\Delta W_i}{\Delta t}.$$
+      <span class="eq-tag">瞬时化</span></div>
+      <p>它的方差是</p>
+      <div class="equation">$$\operatorname{Var}(w_i)
+      =
+      \frac{\operatorname{Var}(\Delta W_i)}{(\Delta t)^2}
+      =
+      \frac{Q_c\Delta t}{(\Delta t)^2}
+      =
+      \boxed{\frac{Q_c}{\Delta t}}.$$
+      <span class="eq-tag">逐点方差</span></div>
+      <p>当 \(\Delta t\to0\) 时：</p>
+      <ul>
+        <li>累计噪声的方差 \(Q_c\Delta t\to0\)；</li>
+        <li>瞬时噪声的方差 \(Q_c/\Delta t\to\infty\)。</li>
+      </ul>
+      <p>所以不能问“\(w(t)\) 在某个时刻的方差是多少”。它的逐点方差是无穷大；有意义的量是区间累计噪声的方差。</p>
+
+      <h3>3.3 δ 函数只是“同一小格才有相关”的简写</h3>
+      <p>不同小格之间独立：</p>
+      <div class="equation">$$\mathbb E[\Delta W_i\Delta W_j]=0,
+      \qquad i\neq j.$$
+      <span class="eq-tag">不同格</span></div>
+      <p>同一小格内：</p>
+      <div class="equation">$$\mathbb E[\Delta W_i^2]=Q_c\Delta t.$$
+      <span class="eq-tag">同一格</span></div>
+      <p>写成连续形式：</p>
+      <div class="equation">$$\boxed{
+      \mathbb E[w(s)w(u)]=Q_c\delta(s-u).
+      }$$
+      <span class="eq-tag">相关函数</span></div>
+      <p>它表达的是：</p>
+      <ul>
+        <li>\(s\neq u\)：不同时刻，不相关；</li>
+        <li>\(s=u\)：同一时刻，用 δ 表示“相关性集中在一点”；</li>
+        <li>强度由 \(Q_c\) 给出。</li>
+      </ul>
+      <p><b>δ 不是某个可以代入数值的函数值，而是“同一小格”这件事的连续数学写法。</b></p>
+
+      <h3>3.4 从离散和到 \(Q_d\)：为什么没有双重积分</h3>
+      <p>噪声对状态的影响是</p>
+      <div class="equation">$$\eta=\int D(s)w(s)\,\mathrm ds.$$
+      <span class="eq-tag">噪声积分</span></div>
+      <p>用离散小格近似：</p>
+      <div class="equation">$$\eta\approx\sum_iD_i\Delta W_i.$$
+      <span class="eq-tag">离散和</span></div>
+      <p>因为不同小格的 \(\Delta W_i\) 独立，协方差中只有 \(i=j\) 的项：</p>
+      <div class="equation">$$\begin{aligned}
+      \operatorname{Cov}(\eta)
+      &\approx
+      \sum_iD_i\operatorname{Var}(\Delta W_i)D_i^\top\\
+      &=
+      \sum_iD_iQ_cD_i^\top\Delta t.
+      \end{aligned}$$
+      <span class="eq-tag">离散协方差</span></div>
+      <p>令 \(\Delta t\to0\)，求和变成积分：</p>
+      <div class="equation">$$\boxed{
+      Q_d
+      =
+      \int D(s)Q_cD(s)^\top\,\mathrm ds
+      }$$
+      <span class="eq-tag">单重积分</span></div>
+      <p>代回 \(D(s)=\Phi(t_{k+1},s)G(s)\)：</p>
+      <div class="equation">$$\boxed{
+      Q_d
+      =
+      \int
+      \Phi(t_{k+1},s)GQ_cG^\top
+      \Phi(t_{k+1},s)^\top
+      \,\mathrm ds.
+      }$$
+      <span class="eq-tag">过程噪声</span></div>
+      <p><b>不是先写一个双重积分再“消掉”，而是不同时刻的噪声本来就不相关，交叉项从一开始就是零。</b></p>
+
+      <h3>3.5 数值例子：为什么 \(Q_c\Delta t\) 才是每步方差</h3>
+      <p>设</p>
+      <div class="equation">$$Q_c=0.01,
+      \qquad
+      \Delta t=0.005\,\mathrm s.$$
+      <span class="eq-tag">参数</span></div>
+      <p>一小步的累计噪声方差：</p>
+      <div class="equation">$$\operatorname{Var}(\Delta W)
+      =
+      Q_c\Delta t
+      =
+      5\times10^{-5}.$$
+      <span class="eq-tag">每步</span></div>
+      <p>如果采样更细：</p>
+      <div class="equation">$$\Delta t=0.001\,\mathrm s
+      \quad\Rightarrow\quad
+      \operatorname{Var}(\Delta W)=10^{-5}.$$
+      <span class="eq-tag">更细</span></div>
+      <p>单步方差变小，但一秒内步数变多，总方差仍约为</p>
+      <div class="equation">$$Q_c\times1=0.01.$$
+      <span class="eq-tag">一秒总量</span></div>
+      <p>所以 \(Q_c\) 可以理解为“每秒注入多少方差”，\(Q_d\) 是“这一步实际注入了多少方差”。</p>
+
+      <h3>3.6 与 FAST-LIO 高频 IMU 的关系</h3>
+      <p>FAST-LIO 按高频 IMU 逐步预测，例如每 \(5\,\mathrm{ms}\) 一步：</p>
+      <div class="equation">$$Q_d\approx GQ_cG^\top\Delta t.$$
+      <span class="eq-tag">小步</span></div>
+      <p>IMU 频率越高：</p>
+      <ul>
+        <li>\(\Delta t\) 越小；</li>
+        <li>单步噪声越小；</li>
+        <li>一阶近似越准；</li>
+        <li>但总噪声强度 \(Q_c\) 不变。</li>
+      </ul>
+      <p>源码不是显式对 \(\int\Phi GQ_cG^\top\Phi^\top\,\mathrm ds\) 做高密度数值积分，而是每一步用一个小 \(\Delta t\) 做离散近似，再把很多步复合起来。</p>
+
+      <div class="callout callout--warn">
+        <div class="callout__label">最重要的三句话</div>
+        <p>1. 白噪声的“瞬时方差”是无穷大，不能逐点定义。</p>
+        <p>2. 一小段时间内的累计噪声方差是 \(Q_c\Delta t\)，这是有限的。</p>
+        <p>3. 不同时刻的噪声独立，所以 \(Q_d\) 只剩单重积分。</p>
+      </div>
+
+            <h3>3.7 δ 函数的性质与白噪声的对应</h3>
+      <p>δ 函数不是普通函数，而是广义函数。它的严格定义不是“在某点取什么值”，而是它对测试函数的作用：</p>
+      <div class="equation">$$\boxed{
+      \int_{-\infty}^{\infty}f(u)\,\delta(u-s)\,\mathrm du
+      =
+      f(s).
+      }$$
+      <span class="eq-tag">筛选性质</span></div>
+      <p>下面把 δ 的几条性质与白噪声过程逐条对应起来。</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>δ 的性质</th><th>数学表达</th><th>对白噪声的含义</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>筛选性</td>
+              <td>\(\int f(u)\delta(u-s)\,\mathrm du=f(s)\)</td>
+              <td>积分时只保留 \(u=s\) 的时刻，双重积分塌缩成单重积分。</td>
+            </tr>
+            <tr>
+              <td>单位面积</td>
+              <td>\(\int\delta(u-s)\,\mathrm du=1\)</td>
+              <td>同一时刻的相关性总权重为 1，乘以 \(Q_c\) 后得到 \(Q_c\Delta t\)。</td>
+            </tr>
+            <tr>
+              <td>对称性</td>
+              <td>\(\delta(s-u)=\delta(u-s)\)</td>
+              <td>协方差矩阵对称，\(Q_d=Q_d^\top\)。</td>
+            </tr>
+            <tr>
+              <td>尺度性</td>
+              <td>\(\delta(ax)=\delta(x)/|a|\)</td>
+              <td>时间单位改变时，协方差密度的单位随之改变，积分结果不变。</td>
+            </tr>
+            <tr>
+              <td>傅里叶变换</td>
+              <td>\(\mathcal F\{\delta(\tau)\}=1\)</td>
+              <td>相关函数是 δ，说明功率谱平坦，即“白”噪声。</td>
+            </tr>
+            <tr>
+              <td>离散极限</td>
+              <td>\(\delta_{ij}/\Delta t\to\delta(s-u)\)</td>
+              <td>高频离散白噪声的连续极限。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4>3.7.1 单位面积：为什么积分后是 \(Q_c\Delta t\)</h4>
+      <p>对固定的 \(s\)，内层积分是</p>
+      <div class="equation">$$\int_t^{t+\Delta t}
+      Q_c\delta(s-u)\,\mathrm du
+      =
+      \begin{cases}
+      Q_c,&s\in[t,t+\Delta t],\\
+      0,&s\notin[t,t+\Delta t].
+      \end{cases}$$
+      <span class="eq-tag">内层</span></div>
+      <p>因为外层积分中 \(s\in[t,t+\Delta t]\)，所以内层恒为 \(Q_c\)。再对 \(s\) 积分：</p>
+      <div class="equation">$$\int_t^{t+\Delta t}Q_c\,\mathrm ds
+      =
+      Q_c\Delta t.$$
+      <span class="eq-tag">外层</span></div>
+      <p>δ 的单位面积保证了“同一时刻”的总权重是 1，不会多出一个因子 \(\Delta t\)，也不会少一个。</p>
+
+      <h4>3.7.2 筛选性：为什么 \(Q_d\) 只剩单重积分</h4>
+      <p>噪声积分的协方差是</p>
+      <div class="equation">$$\begin{aligned}
+      Q_d
+      &=
+      \int_t^{t+\Delta t}\!\int_t^{t+\Delta t}
+      D(s)\,
+      \mathbb E[\mathbf w(s)\mathbf w(u)^\top]\,
+      D(u)^\top
+      \,\mathrm du\,\mathrm ds\\
+      &=
+      \int_t^{t+\Delta t}\!\int_t^{t+\Delta t}
+      D(s)Q_c\delta(s-u)D(u)^\top
+      \,\mathrm du\,\mathrm ds.
+      \end{aligned}$$
+      <span class="eq-tag">代入</span></div>
+      <p>对 \(u\) 使用筛选性。矩阵 \(D(s)Q_cD(u)^\top\) 的每个元素都是 \(u\) 的函数，因此</p>
+      <div class="equation">$$\int_t^{t+\Delta t}
+      D(s)Q_c\delta(s-u)D(u)^\top
+      \,\mathrm du
+      =
+      D(s)Q_cD(s)^\top.$$
+      <span class="eq-tag">筛选</span></div>
+      <p>再对 \(s\) 积分：</p>
+      <div class="equation">$$\boxed{
+      Q_d
+      =
+      \int_t^{t+\Delta t}
+      D(s)Q_cD(s)^\top
+      \,\mathrm ds
+      }$$
+      <span class="eq-tag">单重积分</span></div>
+      <p>如果 δ 没有筛选性，双重积分中的 \(D(u)\) 不会变成 \(D(s)\)，也就无法塌缩成单重积分。</p>
+
+      <h4>3.7.3 对称性与尺度</h4>
+      <p>δ 是偶函数：</p>
+      <div class="equation">$$\delta(s-u)=\delta(u-s).$$
+      <span class="eq-tag">对称</span></div>
+      <p>所以协方差矩阵满足</p>
+      <div class="equation">$$\mathbb E[\mathbf w(s)\mathbf w(u)^\top]
+      =
+      \left(\mathbb E[\mathbf w(u)\mathbf w(s)^\top]\right)^\top,
+      \qquad
+      Q_d=Q_d^\top.$$
+      <span class="eq-tag">对称协方差</span></div>
+      <p>尺度性质：</p>
+      <div class="equation">$$\delta(ax)=\frac{1}{|a|}\delta(x).$$
+      <span class="eq-tag">尺度</span></div>
+      <p>它保证改变时间单位时，\(\int\delta\,\mathrm dt\) 仍然是无量纲的 1；\(Q_c\) 的单位则相应是“方差 / 时间”。</p>
+
+      <h4>3.7.4 傅里叶变换：为什么叫“白”噪声</h4>
+      <p>对相关函数做傅里叶变换得到功率谱：</p>
+      <div class="equation">$$\mathcal F\{Q_c\delta(\tau)\}
+      =
+      Q_c.$$
+      <span class="eq-tag">平坦谱</span></div>
+      <p>常数谱意味着所有频率上的噪声强度相同，就像白光包含所有可见频率，所以叫“白噪声”。如果相关函数不是 δ，而是有宽度的函数，功率谱就不再平坦，对应有色噪声。</p>
+
+      <h4>3.7.5 离散极限：δ 是 Kronecker delta 的连续版本</h4>
+      <p>离散白噪声满足</p>
+      <div class="equation">$$\mathbb E[w_iw_j]
+      =
+      \frac{Q_c}{\Delta t}\delta_{ij}.$$
+      <span class="eq-tag">离散</span></div>
+      <p>当 \(\Delta t\to0\) 时，\(\delta_{ij}/\Delta t\) 趋于 \(\delta(s-u)\)，于是</p>
+      <div class="equation">$$\frac{Q_c}{\Delta t}\delta_{ij}
+      \longrightarrow
+      Q_c\delta(s-u).$$
+      <span class="eq-tag">连续极限</span></div>
+      <p>这也说明 δ 不是“凭空规定”的，而是离散独立噪声在采样间隔趋于零时的自然极限。</p>
+
+      <div class="callout callout--warn">
+        <div class="callout__label">常见错误</div>
+        <p>不要试图把 \(\delta(0)\) 当成一个普通数值代入计算。δ 只在积分号下有定义；数值实现中应使用有限 \(\Delta t\) 的离散协方差，而不是直接计算 \(\delta(0)\)。</p>
+      </div>
+
+
+<p>下面再用更形式化的增量写法推导一遍。</p>
+
+
+      <p>把时间轴分成小段 \(\Delta t\)：</p>
+      <div class="equation">$$\Delta\mathbf W_i
+      =
+      \int_{t_i}^{t_{i+1}}\mathbf w(s)\,\mathrm ds.$$
+      <span class="eq-tag">增量</span></div>
+      <p>由 Wiener 增量的独立性：</p>
+      <div class="equation">$$\mathbb E[\Delta\mathbf W_i]=\mathbf 0,
+      \qquad
+      \mathbb E[\Delta\mathbf W_i\Delta\mathbf W_j^\top]
+      =
+      Q_c\Delta t\,\delta_{ij}.$$
+      <span class="eq-tag">离散</span></div>
+      <p>如果把它除以 \(\Delta t\)，近似成“白噪声采样”：</p>
+      <div class="equation">$$\mathbf w_i\approx\frac{\Delta\mathbf W_i}{\Delta t},
+      \qquad
+      \mathbb E[\mathbf w_i\mathbf w_j^\top]
+      =
+      \frac{Q_c}{\Delta t}\delta_{ij}.$$
+      <span class="eq-tag">采样</span></div>
+      <p>当 \(\Delta t\to0\)：</p>
+      <ul>
+        <li>同一时刻的方差 \(\to\infty\)；</li>
+        <li>不同时刻的协方差 \(=0\)；</li>
+        <li>极限写成 \(Q_c\delta(t-s)\)。</li>
+      </ul>
+      <p>因此 δ 函数不是“人为凑出来的”，而是独立增量在连续极限下的相关函数。</p>
+    </section>
+
+    <section class="section" id="integral">
+      <div class="kicker">04 / Stochastic integral</div>
+      <h2>噪声积分的协方差：双重积分为什么塌缩</h2>
+      <p>线性误差方程的解为</p>
+      <div class="equation">$$\delta\mathbf x(t)
+      =
+      \Phi(t,t_k)\delta\mathbf x_k
+      +
+      \int_{t_k}^{t}\Phi(t,s)G(s)\mathbf w(s)\,\mathrm ds.$$
+      <span class="eq-tag">线性解</span></div>
+      <p>步末噪声项记为</p>
+      <div class="equation">$$\boxed{
+      \boldsymbol\eta_k
+      =
+      \int_{t_k}^{t_{k+1}}D(s)\mathbf w(s)\,\mathrm ds,
+      \qquad
+      D(s)=\Phi(t_{k+1},s)G(s).
+      }$$
+      <span class="eq-tag">噪声积分</span></div>
+      <p>它的协方差是</p>
+      <div class="equation">$$\begin{aligned}
+      Q_{d,k}
+      &=
+      \mathbb E[\boldsymbol\eta_k\boldsymbol\eta_k^\top]\\
+      &=
+      \int_{t_k}^{t_{k+1}}\!\!\int_{t_k}^{t_{k+1}}
+      D(s)\,
+      \mathbb E[\mathbf w(s)\mathbf w(u)^\top]\,
+      D(u)^\top
+      \,\mathrm du\,\mathrm ds\\
+      &=
+      \int_{t_k}^{t_{k+1}}\!\!\int_{t_k}^{t_{k+1}}
+      D(s)Q_c(s)\delta(s-u)D(u)^\top
+      \,\mathrm du\,\mathrm ds.
+      \end{aligned}$$
+      <span class="eq-tag">双重积分</span></div>
+      <p>利用 \(\int f(u)\delta(s-u)\,\mathrm du=f(s)\)，对 \(u\) 积分：</p>
+      <div class="equation">$$\boxed{
+      Q_{d,k}
+      =
+      \int_{t_k}^{t_{k+1}}
+      D(s)Q_c(s)D(s)^\top
+      \,\mathrm ds.
+      }$$
+      <span class="eq-tag">单重积分</span></div>
+      <p>代回 \(D(s)\)：</p>
+      <div class="equation">$$\boxed{
+      Q_{d,k}
+      =
+      \int_{t_k}^{t_{k+1}}
+      \Phi(t_{k+1},s)G(s)Q_c(s)G(s)^\top
+      \Phi(t_{k+1},s)^\top
+      \,\mathrm ds.
+      }$$
+      <span class="eq-tag">精确离散噪声</span></div>
+
+      <h3>4.1 离散增量证明</h3>
+      <p>严格说，连续白噪声 \(\mathbf w(s)\) 不是普通随机变量，不能逐点定义有限的方差。更准确的说法是：它的积分增量是 Wiener 增量。令</p>
+      <div class="equation">$$\Delta\mathbf W_i
+      =
+      \int_{s_i}^{s_{i+1}}\mathbf w(s)\,\mathrm ds,$$
+      <span class="eq-tag">噪声增量</span></div>
+      <p>则对互不重叠的小区间，增量独立、零均值，并满足</p>
+      <div class="equation">$$\mathbb E[\Delta\mathbf W_i]=\mathbf 0,
+      \qquad
+      \mathbb E[\Delta\mathbf W_i\Delta\mathbf W_j^\top]
+      =
+      Q_c(s_i)\Delta s_i\,\delta_{ij}.$$
+      <span class="eq-tag">独立增量</span></div>
+      <p>把区间分成很多小段，噪声积分近似为</p>
+      <div class="equation">$$\eta_k
+      \approx
+      \sum_i D(s_i)\Delta\mathbf W_i,
+      \qquad
+      D(s_i)=\Phi(t_{k+1},s_i)G(s_i).$$
+      <span class="eq-tag">离散和</span></div>
+      <p>由于不同区间的增量不相关，交叉项的期望为零，因此</p>
+      <div class="equation">$$\begin{aligned}
+      Q_{d,k}
+      &=
+      \mathbb E[\eta_k\eta_k^\top]\\
+      &\approx
+      \sum_i D(s_i)\,
+      \mathbb E[\Delta\mathbf W_i\Delta\mathbf W_i^\top]\,
+      D(s_i)^\top\\
+      &=
+      \sum_i D(s_i)Q_c(s_i)D(s_i)^\top\Delta s_i.
+      \end{aligned}$$
+      <span class="eq-tag">离散协方差</span></div>
+      <p>令 \(\Delta s_i\to0\)，求和变成积分：</p>
+      <div class="equation">$$\boxed{
+      Q_{d,k}
+      =
+      \int_{t_k}^{t_{k+1}}
+      D(s)Q_c(s)D(s)^\top
+      \,\mathrm ds
+      }$$
+      <span class="eq-tag">连续极限</span></div>
+      <p>这就是单重积分的来源。狄拉克写法</p>
+      <div class="equation">$$\mathbb E[\mathbf w(s)\mathbf w(u)^\top]
+      =
+      Q_c(s)\delta(s-u)$$
+      <span class="eq-tag">形式相关</span></div>
+      <p>只是把“独立增量”写成了连续形式；双重积分中对 \(u\) 积分时，只有 \(u=s\) 的项留下来。</p>
+      <p>由 \(Q_c=Q_c^\top\succeq0\)，可以得到</p>
+      <div class="equation">$$Q_{d,k}=Q_{d,k}^\top\succeq0.$$
+      <span class="eq-tag">对称半正定</span></div>
+      <p>此外，\(\eta_k\) 的均值为零：</p>
+      <div class="equation">$$\mathbb E[\eta_k]
+      =
+      \int_{t_k}^{t_{k+1}}
+      D(s)\,\mathbb E[\mathbf w(s)]\,\mathrm ds
+      =
+      \mathbf 0.$$
+      <span class="eq-tag">零均值</span></div>
+      <p>非重叠区间的噪声增量独立，因此前一步的 \(\eta_{k-1}\) 与当前步的增量不相关；这正是协方差递推中交叉项可以去掉的原因之一。</p>
+      <p>源码按高频 IMU 逐步离散时，相当于把上面的积分拆成很多个小 \(\Delta s_i\)，每步用一个小噪声增量；当 \(\Delta s_i\) 足够小时，离散和逼近这个积分。它不是把 \(\mathbf w(s)\) 当作某个有限方差的逐点随机变量，而是对噪声增量做累加。</p>
+
+      <h3>4.2 协方差递推</h3>
+      <p>若步首误差与区间噪声独立，交叉项为零：</p>
+      <div class="equation">$$\boxed{
+      P_{k+1}^-
+      =
+      \Phi_kP_k^+\Phi_k^\top+Q_{d,k},
+      \qquad
+      \Phi_k=\Phi(t_{k+1},t_k).
+      }$$
+      <span class="eq-tag">协方差传播</span></div>
+    </section>
+
+    <section class="section" id="fastlio">
+      <div class="kicker">05 / FAST-LIO</div>
+      <h2>回到 FAST-LIO：\(\mathbf w\)、\(G\)、\(\Phi\) 和 \(Q_d\)</h2>
+      <p>在固定外参、二维重力方向的 17 维模型中：</p>
+      <div class="equation">$$\mathbf w=
+      (\mathbf n_g,\mathbf n_a,\mathbf n_{bg},\mathbf n_{ba})^\top
+      \in\mathbb R^{12},
+      \qquad
+      G\in\mathbb R^{17\times12}.$$
+      <span class="eq-tag">噪声与输入</span></div>
+      <p>\(G\) 的块结构是</p>
+      <div class="equation">$$G=
+      \begin{bmatrix}
+      0&0&0&0\\
+      -I_3&0&0&0\\
+      0&-\hat R&0&0\\
+      0&0&I_3&0\\
+      0&0&0&I_3\\
+      0&0&0&0
+      \end{bmatrix}.$$
+      <span class="eq-tag">噪声输入矩阵</span></div>
+      <p>连续谱密度 \(Q_c\) 是 \(12\times12\) 对称半正定矩阵；离散过程噪声是</p>
+      <div class="equation">$$Q_{d,k}
+      =
+      \int_{t_k}^{t_{k+1}}
+      \Phi(t_{k+1},s)GQ_cG^\top\Phi(t_{k+1},s)^\top
+      \,\mathrm ds.$$
+      <span class="eq-tag">离散噪声</span></div>
+      <p>源码通常按高频 IMU 采样逐步调用预测，每步用一阶近似：</p>
+      <div class="equation">$$\Phi(t_{k+1},s)\approx I+F(t_{k+1}-s),
+      \qquad
+      Q_d\approx GQ_cG^\top\Delta t.$$
+      <span class="eq-tag">小步近似</span></div>
+      <div class="callout callout--proof">
+        <div class="callout__label">源码与连续公式的关系</div>
+        <p>源码的 <code>F_x1</code> 是对整段 \(\Phi_k\) 的离散近似；<code>(dt * f_w_final) * Q * (dt * f_w_final).transpose()</code> 是对 \(Q_d\) 的离散近似。它不是在每个 IMU 步内显式对 \(\Phi(t_{k+1},s)\) 做高密度数值积分，而是用很小的 \(\Delta t\) 控制一阶误差。</p>
+      </div>
+    </section>
+
+    <section class="section" id="properties">
+      <div class="kicker">06 / Properties</div>
+      <h2>白噪声的相关性质</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>性质</th><th>表达</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td>零均值</td><td>\(\mathbb E[\mathbf w(t)]=\mathbf 0\)</td><td>没有系统性偏置。</td></tr>
+            <tr><td>时间不相关</td><td>\(\mathbb E[\mathbf w(s)\mathbf w(u)^\top]=Q_c(s)\delta(s-u)\)</td><td>不同时刻不相关；δ 只表示同一时刻的相关性。</td></tr>
+            <tr><td>谱密度</td><td>\(Q_c(s)=Q_c(s)^\top\succeq0\)</td><td>描述单位时间噪声强度，不是逐点方差。</td></tr>
+            <tr><td>积分有限</td><td>\(\mathbb E[\Delta\mathbf W_i\Delta\mathbf W_i^\top]=\int Q_c\,\mathrm ds\)</td><td>区间上的方差有限。</td></tr>
+            <tr><td>逐点方差</td><td>\(\infty\)</td><td>不能把 \(\mathbf w(t)\) 当作普通有限方差随机变量。</td></tr>
+            <tr><td>高斯性</td><td>若 \(\mathbf W\) 是高斯过程</td><td>δ 相关只给二阶矩；高斯性是额外假设。</td></tr>
+            <tr><td>平稳性</td><td>\(Q_c\) 为常数时平稳</td><td>时变 \(Q_c\) 时非平稳。</td></tr>
+            <tr><td>白噪声 vs 有色噪声</td><td>有色噪声相关函数不是 δ</td><td>相关时间不可忽略时，需用成型滤波器/状态增广。</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="summary-grid">
+        <div class="summary-card"><b>单位</b><br>\(Q_c\) 的单位是“方差 / 时间”；\(\delta(t-s)\) 的单位是 1/时间；乘积是协方差密度。</div>
+        <div class="summary-card"><b>积分</b><br>\(Q_c\Delta t\) 才是有限区间上的噪声方差；单独说 \(\mathbf w(t)\) 的方差没有意义。</div>
+      </div>
+    </section>
+
+    <section class="section" id="example">
+      <div class="kicker">07 / Example</div>
+      <h2>一个标量例子：随机游走</h2>
+      <p>考虑</p>
+      <div class="equation">$$\dot x=w,
+      \qquad
+      \mathbb E[w(s)w(u)]=q\delta(s-u).$$
+      <span class="eq-tag">标量</span></div>
+      <p>此时 \(\Phi=1\)，\(G=1\)，所以</p>
+      <div class="equation">$$\eta_k=\Delta W_k
+      =
+      \int_{t_k}^{t_{k+1}}w(s)\,\mathrm ds.$$
+      <span class="eq-tag">积分</span></div>
+      <p>协方差为</p>
+      <div class="equation">$$\operatorname{Var}(\eta_k)
+      =
+      \int_{t_k}^{t_{k+1}}q\,\mathrm ds
+      =
+      q\Delta t.$$
+      <span class="eq-tag">方差</span></div>
+      <p>离散递推就是</p>
+      <div class="equation">$$x_{k+1}=x_k+\eta_k,
+      \qquad
+      \eta_k\sim\mathcal N(0,q\Delta t).$$
+      <span class="eq-tag">随机游走</span></div>
+      <p>这说明：<b>白噪声的“强度” \(q\) 要乘上时间长度，才是方差。</b></p>
+      <p>如果 \(q=0.01\)、\(\Delta t=0.005\,\mathrm s\)，则每步方差是 \(5\times10^{-5}\)，标准差约 \(0.00707\)。不能把 \(q\) 直接当成每步方差。</p>
+    </section>
+
+    <section class="section" id="pitfalls">
+      <div class="kicker">08 / Pitfalls</div>
+      <h2>常见误区</h2>
+      <h3>误区 1：把 \(Q_c\) 当成离散方差</h3>
+      <p>\(Q_c\) 是连续谱密度；离散一步的噪声方差是 \(Q_c\Delta t\)（一阶近似）。源码里的 <code>Q</code> 是否已经是离散输入协方差，要看参数定义，不能默认 \(Q=Q_c\)。</p>
+      <h3>误区 2：把 δ 当成普通函数</h3>
+      <p>\(\delta(s-u)\) 只在积分号下有定义。正确用法是 \(\int f(u)\delta(s-u)\,\mathrm du=f(s)\)，不能直接代入数值计算。</p>
+      <h3>误区 3：认为白噪声逐点方差有限</h3>
+      <p>白噪声的逐点方差是无穷大；有限的是区间积分 \(\int w\,\mathrm ds\) 的方差。</p>
+      <h3>误区 4：把有色噪声当白噪声</h3>
+      <p>如果噪声相关时间不可忽略，\(\mathbb E[w(s)w(u)^\top]\neq Q_c\delta(s-u)\)，需要建立成型滤波器或把噪声状态增广。</p>
+      <h3>误区 5：把整段 \(F_{x1}\) 代进连续积分</h3>
+      <p>\(F_{x1}\) 是整段离散近似；\(Q_d\) 的连续积分需要 \(\Phi(t_{k+1},s)\) 这一族转移矩阵。二者不能直接互换。</p>
+    </section>
+
+    <section class="section" id="summary">
+      <div class="kicker">09 / Summary</div>
+      <h2>总结</h2>
+      <div class="equation">$$\boxed{
+      \mathbf w(t)=\frac{\mathrm d\mathbf W(t)}{\mathrm d t},
+      \qquad
+      \mathbb E[\mathbf W(t)\mathbf W(s)^\top]
+      =
+      \int_0^{\min(t,s)}Q_c(\tau)\,\mathrm d\tau
+      }$$
+      <span class="eq-tag">Wiener</span></div>
+      <div class="equation">$$\boxed{
+      \mathbb E[\mathbf w(s)\mathbf w(u)^\top]
+      =
+      Q_c(s)\delta(s-u)
+      }$$
+      <span class="eq-tag">白噪声</span></div>
+      <div class="equation">$$\boxed{
+      Q_{d,k}
+      =
+      \int_{t_k}^{t_{k+1}}
+      \Phi(t_{k+1},s)GQ_cG^\top
+      \Phi(t_{k+1},s)^\top
+      \,\mathrm ds
+      }$$
+      <span class="eq-tag">过程噪声</span></div>
+      <p>三句话：</p>
+      <ol>
+        <li>白噪声是 Wiener 过程的形式导数，δ 相关来自独立增量。</li>
+        <li>连续白噪声的逐点方差无穷，只有区间积分后的方差有限。</li>
+        <li>\(Q_d\) 是 \(\Phi GQ_cG^\top\Phi^\top\) 在区间上的积分；源码用高频 IMU 小步做离散近似，不是显式高密度数值积分。</li>
+      </ol>
+    </section>
+  </main>
+</div>
+
+<footer>
+  <p>相关文档：<a href="../index.html#s4">主文档 §4 协方差传播</a> · <a href="discretization_phi.html#covariance">离散化专题 §7</a> · <a href="../index.html#s2">主文档 §2 重力与 S²</a></p>
+  <p>注：本文把白噪声当作广义随机过程处理；严格概率论中应通过 Wiener 过程或 Itô 积分表述。</p>
+</footer>
+
+<script src="../katex/katex.min.js"></script>
+<script src="../katex/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: "$$", right: "$$", display: true},
+        {left: "$", right: "$", display: false},
+        {left: "\\[", right: "\\]", display: true},
+        {left: "\\(", right: "\\)", display: false}
+      ],
+      throwOnError: true
+    });
+  }
+});
+</script>
+</body>
+</html>

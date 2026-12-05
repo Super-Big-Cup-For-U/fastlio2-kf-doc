@@ -1,0 +1,1437 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>从 F 到 Φ 再到 P：FAST-LIO 的离散化与协方差传播</title>
+<link rel="stylesheet" href="../katex/katex.min.css">
+<style>
+:root{
+  --bg:#f6f3ec;
+  --paper:#fffdf8;
+  --ink:#172a32;
+  --muted:#65736f;
+  --teal:#2f6f68;
+  --teal-2:#3e8a80;
+  --rust:#a65b3f;
+  --gold:#b8892c;
+  --line:#dfe5df;
+  --line-strong:#c9d3cd;
+  --code-bg:#10232b;
+  --code-ink:#dce9e6;
+  --sans:"Source Han Sans SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+  --serif:"Source Han Serif SC","Noto Serif SC","Songti SC","SimSun",serif;
+  --mono:"Cascadia Code","JetBrains Mono","Consolas",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(900px 500px at 10% -10%,rgba(63,138,128,.10),transparent 60%),
+    radial-gradient(700px 420px at 100% 0%,rgba(184,137,44,.10),transparent 55%),
+    var(--bg);
+  color:var(--ink);font-family:var(--serif);font-size:16.5px;line-height:1.9;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+}
+.hero{
+  background:linear-gradient(135deg,#0c2028 0%,#12313a 55%,#0a1d24 100%);
+  color:#f7f2e7;padding:56px 28px 44px;position:relative;overflow:hidden;
+}
+.hero::after{
+  content:"";position:absolute;right:-120px;top:-120px;width:420px;height:420px;border-radius:50%;
+  background:radial-gradient(circle,rgba(230,184,106,.20),transparent 65%);
+}
+.hero__inner{max-width:1080px;margin:0 auto;position:relative;z-index:1}
+.eyebrow{font-family:var(--sans);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#d8b36d;margin-bottom:14px}
+.hero h1{font-family:var(--sans);font-size:clamp(30px,4.2vw,46px);line-height:1.25;margin:0 0 16px;font-weight:800;letter-spacing:-.03em}
+.hero h1 em{font-style:normal;color:#e6b86a}
+.hero p{max-width:800px;color:#c5d5d1;margin:0;font-size:16.5px}
+.hero .pills{display:flex;flex-wrap:wrap;gap:9px;margin-top:22px}
+.pill{font-family:var(--sans);font-size:12px;border:1px solid rgba(230,184,106,.38);color:#f1ddb0;border-radius:999px;padding:5px 11px;background:rgba(230,184,106,.07)}
+.wrap{max-width:1180px;margin:0 auto;padding:34px 24px 80px;display:grid;grid-template-columns:235px minmax(0,850px);gap:44px;justify-content:center}
+.toc{position:sticky;top:22px;align-self:start;font-family:var(--sans);font-size:13px;line-height:1.65;color:var(--muted)}
+.toc__title{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8c9a95;margin-bottom:12px}
+.toc a{display:block;color:#53635e;text-decoration:none;padding:6px 0 6px 12px;border-left:2px solid transparent}
+.toc a:hover{color:var(--teal);border-left-color:var(--teal)}
+.toc .back{display:inline-block;margin-top:16px;color:var(--teal);text-decoration:none;font-weight:700}
+main{min-width:0}
+.section{margin:0 0 52px;scroll-margin-top:22px}
+.kicker{font-family:var(--sans);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal);font-weight:700;margin-bottom:8px}
+h2{font-family:var(--sans);font-size:clamp(23px,3vw,31px);line-height:1.35;letter-spacing:-.02em;margin:0 0 16px;font-weight:800;color:#142a32}
+h3{font-family:var(--sans);font-size:19px;line-height:1.45;margin:28px 0 8px;color:#203b43;font-weight:800}
+h4{font-family:var(--sans);font-size:15.5px;margin:22px 0 6px;color:#2a464e;font-weight:800}
+p{margin:10px 0 14px}
+ul,ol{margin:10px 0 16px;padding-left:1.35em}
+li{margin:5px 0}
+strong{color:#10242c}
+a{color:var(--teal)}
+.lead{font-size:17.5px;color:#344b50;line-height:1.95}
+.small{font-size:13.5px;color:var(--muted)}
+.equation{
+  position:relative;margin:18px 0 14px;padding:16px 46px 15px 18px;background:#fffefa;
+  border:1px solid var(--line);border-radius:12px;overflow-x:auto;box-shadow:0 8px 22px rgba(24,38,47,.035);
+}
+.equation .katex-display{margin:.15em 0}
+.eq-tag{
+  position:absolute;right:12px;top:12px;font-family:var(--mono);font-size:10.5px;color:#95a39d;
+  background:#f5f7f4;border:1px solid var(--line);border-radius:5px;padding:1px 5px;
+}
+.eq-caption{font-family:var(--sans);font-size:12.5px;color:var(--muted);margin:-4px 0 20px;padding-left:3px;line-height:1.65}
+.callout{
+  margin:20px 0;padding:17px 19px 15px;background:#f3f8f6;border:1px solid #cfe0da;
+  border-left:4px solid var(--teal);border-radius:10px;
+}
+.callout--warn{background:#fbf5ed;border-color:#ead8bd;border-left-color:var(--rust)}
+.callout--gold{background:#fbf8ef;border-color:#eadfbd;border-left-color:var(--gold)}
+.callout__label{font-family:var(--sans);font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;color:var(--teal);margin-bottom:5px}
+.callout--warn .callout__label{color:var(--rust)}
+.callout--gold .callout__label{color:#8a671d}
+.callout p:last-child{margin-bottom:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0}
+.card{background:#fffefa;border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h4{margin-top:0}
+.card--teal{border-top:3px solid var(--teal)}
+.card--rust{border-top:3px solid var(--rust)}
+.card ul{margin-bottom:0}
+.table-wrap{overflow-x:auto;margin:18px 0 20px;border:1px solid var(--line);border-radius:11px;background:#fffefa}
+table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:13.5px;line-height:1.65}
+th{text-align:left;background:#f3f6f2;color:#243e45;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap;font-weight:800}
+td{padding:9px 12px;border-bottom:1px solid #edf1ed;vertical-align:top}
+tr:last-child td{border-bottom:0}
+td.num{font-family:var(--mono);font-size:12.5px;white-space:nowrap;color:#2f5650}
+code,.mono{font-family:var(--mono);font-size:.91em;background:#eef3f0;border:1px solid #dfe7e2;padding:1px 5px;border-radius:4px;color:#244842}
+pre{background:var(--code-bg);color:var(--code-ink);padding:16px 18px;border-radius:11px;overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.75;margin:14px 0 18px;box-shadow:0 10px 26px rgba(15,28,35,.16)}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+.figure{background:#fffefa;border:1px solid var(--line);border-radius:12px;padding:14px;margin:20px 0}
+.figure svg{display:block;width:100%;height:auto;max-width:760px;margin:0 auto}
+.figcap{font-family:var(--sans);font-size:12.5px;color:var(--muted);text-align:center;margin-top:8px}
+.badge{display:inline-block;font-family:var(--sans);font-size:11px;font-weight:800;letter-spacing:.05em;padding:2px 7px;border-radius:5px;background:#e8f2ee;color:var(--teal);border:1px solid #cfe2da;margin-right:4px}
+.badge--rust{background:#f8ece6;color:var(--rust);border-color:#ead3c6}
+.badge--gold{background:#faf3df;color:#8a671d;border-color:#eadfbd}
+.summary-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+.summary-grid .card{padding:14px}
+.summary-grid .big{font-family:var(--sans);font-size:13px;font-weight:800;color:var(--teal);margin-bottom:4px}
+.summary-grid .small{margin:0;font-size:12.5px;line-height:1.55}
+hr{border:0;border-top:1px solid var(--line);margin:28px 0}
+footer{max-width:850px;margin:0 auto 50px;padding:0 24px;font-family:var(--sans);font-size:12.5px;color:var(--muted);line-height:1.8}
+@media (max-width:980px){
+  .wrap{grid-template-columns:1fr;gap:20px;padding:24px 18px 60px}
+  .toc{position:static;display:flex;flex-wrap:wrap;gap:8px 14px;background:#fffefa;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .toc__title{width:100%;margin:0 0 2px}
+  .toc a{padding:0;border-left:0}
+  .toc .back{margin:0}
+  .grid2,.summary-grid{grid-template-columns:1fr 1fr}
+}
+@media (max-width:620px){
+  .grid2,.summary-grid{grid-template-columns:1fr}
+  .hero{padding:42px 20px 34px}
+  body{font-size:16px}
+  .equation{padding-right:18px}
+  .eq-tag{position:static;display:inline-block;margin-bottom:6px}
+}
+@media print{
+  body{background:#fff}
+  .hero{background:#fff;color:#000;padding:20px 0}
+  .hero p,.hero .pills,.toc{display:none}
+  .wrap{display:block;max-width:100%;padding:0}
+  .equation,.card,.callout,.table-wrap,.figure{box-shadow:none;break-inside:avoid}
+}
+.equation{display:flex;flex-direction:column;overflow:visible;padding:12px 16px}
+.equation .eq-tag{position:static;order:-1;align-self:flex-end;margin:0 0 2px}
+.equation .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding:4px 0 6px}
+.equation .katex-display>.katex{width:max-content;min-width:100%}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="hero__inner">
+    <div class="eyebrow">FAST-LIO2 · F → Φ → P</div>
+    <h1>从连续误差到离散协方差：<br><em>F、Φ 与 P 的完整链条</em></h1>
+    <p>从一次 IMU 采样出发，推导姿态、速度、位置与重力方向的误差怎样传播，以及一次点面观测怎样修正它们。重力模长固定，方向误差始终用球面切空间中的两个分量表示。</p>
+    <div class="pills">
+      <span class="pill">连续误差方程</span>
+      <span class="pill">矩阵指数</span>
+      <span class="pill">SO(3) 精确块</span>
+      <span class="pill">Q_d 与 P 更新</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc__title">Contents</div>
+    <a href="#chain">0. 模型与符号</a>
+    <a href="#continuous">1. 连续误差方程与精确解</a>
+    <a href="#phi">2. Φ 的定义与矩阵指数</a>
+    <a href="#firstorder">3. 一阶离散与它的误差</a>
+    <a href="#hybrid">4. FAST-LIO 的混合离散</a>
+    <a href="#attitude">5. 姿态块为什么用 Exp</a>
+    <a href="#gravity">6. 重力与 S² 块</a>
+    <a href="#covariance">7. 从 Φ 到 P</a>
+    <a href="#update">8. 与卡尔曼更新连接</a>
+    <a href="#summary">9. 公式与实现对照</a>
+    <a class="back" href="../index.html#s2">← 返回主文档 §2</a>
+  </nav>
+
+  <main>
+    <section class="section" id="chain">
+      <div class="kicker">00 / The chain</div>
+      <h2>预测与更新中的量及其坐标</h2>
+      <p class="lead">IMU 为状态预测提供输入，激光点与参考平面的距离为状态校正提供观测。预测以连续误差雅可比 \(F\) 为起点，用 \(\Phi\) 传播已有误差，并用 \(Q_d\) 描述采样区间内新引入的不确定性。</p>
+
+      <div class="summary-grid">
+        <div class="card"><div class="big">① \(F(t)\)</div><p class="small">连续时间误差如何耦合：速度对姿态、速度对零偏、速度对重力。</p></div>
+        <div class="card"><div class="big">② \(\Phi(t+\Delta t,t)\)</div><p class="small">一个 IMU 区间内，误差如何从上一时刻搬到下一时刻。</p></div>
+        <div class="card"><div class="big">③ \(P^-=\Phi P^+\Phi^\top+Q_d\)</div><p class="small">协方差传播，同时加入过程噪声。</p></div>
+        <div class="card"><div class="big">④ \(K=P^-H^\top S^{-1}\)</div><p class="small">LiDAR 更新，修正误差并收缩协方差。</p></div>
+      </div>
+
+      <div class="callout callout--gold">
+        <div class="callout__label">本文范围</div>
+        <p>世界系记作 \(G\)，IMU 系记作 \(I\)。\(R_{GI}\) 将 \(I\) 系向量旋转到 \(G\) 系。
+        \(\Delta t=t_{k+1}-t_k&gt;0\)。\(p,v\) 在 \(G\) 系表达，两类 IMU 零偏在 \(I\) 系表达。姿态采用右扰动 \(R_{GI}=\hat R_{GI}\operatorname{Exp}(\delta\theta)\)，其中 \(\operatorname{Exp}(\phi)=\exp([\phi]_\times)\)，\([u]_\times v=u\times v\)。</p>
+        <p>固定雷达与 IMU 的外参，按位置、姿态、速度、陀螺仪零偏、加速度计零偏和重力方向排列误差。前五块各为三维，重力方向为二维，共 \(5\times3+2=17\) 维。协方差 \(P\) 为 \(17\times17\)。官方实现将外参旋转和平移也列入状态，其切空间为 23 维。</p>
+        <p>本文以角度表示二维重力坐标 \(\delta\gamma\)。\(\mathbf B_x\) 把两个角分量变为旋转向量，\(\mathbf B_g\delta\gamma\) 才是世界系中的三维重力扰动，单位为 \(\mathrm{m/s^2}\)。两者之间的关系由第 6 节推导。</p>
+      </div>
+
+      <div class="callout callout--warn">
+        <div class="callout__label">尺度约定：切基尺度</div>
+        <p>本文与主文档 §2.6 采用同一角度坐标约定：\(\mathbf B_x\) 是单位正交切基（\(\mathbf B_x^\top\mathbf B_x=I_2\)，\(\mathbf B_x^\top\hat{\mathbf g}_G=0\)），\(\mathbf B_g=-[\hat{\mathbf g}_G]_\times\mathbf B_x\) 含 \(g_0\) 尺度，\(\mathbf B_g^\top\mathbf B_g=g_0^2I_2\)，\(\delta\gamma\) 的单位是 rad。主文档 §2.6 只在“若用单位切基 \(E=\mathbf B_g/g_0\)”的条件句中给出换基写法：此时 \(u=g_0\delta\gamma\)、\(P_{uu}=g_0^2P_{\gamma\gamma}\)，主文档并未把 \(E\) 作为默认坐标。</p>
+      </div>
+
+      <h3>0.1 全文统一记号</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>记号</th><th>维数 / 类型</th><th>本文含义</th></tr></thead>
+          <tbody>
+            <tr><td>\(\Delta t\)</td><td>标量，秒</td><td>一个 IMU 采样区间，\(\Delta t=t_{k+1}-t_k\)；代码中为 <code>dt</code>。</td></tr>
+            <tr><td>\(\delta\mathbf x\)</td><td>\(17\times1\)</td><td>固定外参、二维重力方向的误差状态。</td></tr>
+            <tr><td>\(\Phi(t,s)\)</td><td>\(17\times17\)</td><td>齐次误差方程的解析状态转移矩阵。</td></tr>
+            <tr><td>\(F_{x1}\)</td><td>\(17\times17\)</td><td>源码按离散状态更新求得的局部雅可比；普通块一阶，姿态/重力块含流形处理。</td></tr>
+            <tr><td>\(Q_c\)</td><td>\(12\times12\)</td><td>连续白噪声谱密度。</td></tr>
+            <tr><td>\(Q\)</td><td>\(12\times12\)</td><td>源码传入的离散输入协方差；若按区间平均输入理解，\(Q=\operatorname{Cov}(\bar w)=Q_c/\Delta t\)。其标定取决于实现，不能未经说明等同于 \(Q_c\)。</td></tr>
+            <tr><td>\(Q_d\)</td><td>\(17\times17\)</td><td>一个区间的离散状态过程噪声协方差；逐步写作 \(Q_{d,k}\)。</td></tr>
+            <tr><td>\(\mathbf B_x\)</td><td>\(3\times2\)</td><td>角度坐标到三维旋转轴的切基，满足 \(\mathbf B_x^\top\mathbf B_x=I_2\)、\(\mathbf B_x^\top\hat{\mathbf g}_G=0\)。</td></tr>
+            <tr><td>\(\mathbf B_g\)</td><td>\(3\times2\)</td><td>角度坐标到三维重力变化的雅可比，\(\mathbf B_g=-[\hat{\mathbf g}_G]_\times\mathbf B_x\)，\(\mathbf B_g^\top\mathbf B_g=g_0^2I_2\)。</td></tr>
+            <tr><td>\(\mathbf N_g\)</td><td>\(2\times3\)</td><td>三维切向位移回到角度坐标的微分，\(\mathbf N_g=\mathbf B_g^\top/g_0^2\)。</td></tr>
+            <tr><td>\(P^-,P^+\)</td><td>\(17\times17\)</td><td>预测先验与更新后验协方差；具体步写作 \(P_k^-,P_k^+\)。</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small">本表与主文档 §2.6 采用同一角度坐标约定；只有改用 \(E=\mathbf B_g/g_0\) 时才需要 \(P_{uu}=g_0^2P_{\gamma\gamma}\) 的换算。</p>
+    </section>
+
+    <section class="section" id="continuous">
+      <div class="kicker">01 / Continuous model</div>
+      <h2>连续误差方程与它的精确解</h2>
+      <p>从真实与名义运动学相减，并保留一阶项，得到</p>
+      <div class="equation">
+        $$\dot{\delta\mathbf x}(t)
+        =
+        F(t)\delta\mathbf x(t)+G(t)\mathbf w(t).$$
+        <span class="eq-tag">连续</span>
+      </div>
+      <p>沿已知名义轨迹进行一阶线性化，得到 \(F(t)\in\mathbb R^{17\times17}\) 与 \(G(t)\in\mathbb R^{17\times12}\)。噪声依次为陀螺仪噪声、加速度计噪声及两类零偏的驱动噪声。本文将过程噪声视为与步首误差独立的零均值白噪声，记 \(\mathbb E[w(t)w(s)^\top]=Q_c(t)\delta(t-s)\)。本节的精确解针对线性化后的误差方程。</p>
+
+      <h3>1.1 齐次方程</h3>
+      <div class="equation">
+        $$\dot{\delta\mathbf x}(t)=F(t)\delta\mathbf x(t).$$
+        <span class="eq-tag">齐次</span>
+      </div>
+      <p>定义状态转移矩阵 \(\Phi(t,t_0)\)：</p>
+      <div class="equation">
+        $$\frac{\partial}{\partial t}\Phi(t,t_0)
+        =
+        F(t)\Phi(t,t_0),
+        \qquad
+        \Phi(t_0,t_0)=\mathbf I.$$
+        <span class="eq-tag">定义</span>
+      </div>
+      <p>它就是“把 \(t_0\) 时刻的误差搬到 \(t\) 时刻”的线性算子。</p>
+
+      <h3>1.2 非齐次解</h3>
+      <p>用常数变易法，令</p>
+      <div class="equation">
+        $$\delta\mathbf x(t)=\Phi(t,t_0)\mathbf c(t).$$
+        <span class="eq-tag">变易</span>
+      </div>
+      <p>求导并代入原方程，得到</p>
+      <div class="equation">
+        $$\Phi(t,t_0)\dot{\mathbf c}(t)=G(t)\mathbf w(t),$$
+        <span class="eq-tag">消去齐次项</span>
+      </div>
+      <p>因此</p>
+      <div class="equation">
+        $$\dot{\mathbf c}(t)
+        =
+        \Phi(t,t_0)^{-1}G(t)\mathbf w(t).$$
+        <span class="eq-tag">积分前</span>
+      </div>
+      <p>从 \(t_0\) 积分到 \(t\)，并利用
+      \(\Phi(t,t_0)\Phi(t_0,s)=\Phi(t,s)\)，得到</p>
+      <div class="equation">
+        $$\boxed{
+        \delta\mathbf x(t)
+        =
+        \Phi(t,t_0)\delta\mathbf x(t_0)
+        +
+        \int_{t_0}^{t}
+        \Phi(t,s)G(s)\mathbf w(s)\,\mathrm ds
+        }$$
+        <span class="eq-tag">精确解</span>
+      </div>
+      <p>每个时刻 \(s\) 的过程噪声先经 \(G(s)\) 进入误差状态，再由 \(\Phi(t,s)\) 传播至终点。白噪声是广义过程，以上 \(w(s)\,\mathrm ds\) 为工程记法。严格写成随机积分时，令 \(Q_c=L_cL_c^\top\)，用 \(L_c(s)\,\mathrm dW_s\) 替代 \(w(s)\,\mathrm ds\)，其中 \(W_s\) 是标准维纳过程。</p>
+    </section>
+
+    <section class="section" id="phi">
+      <div class="kicker">02 / State transition</div>
+      <h2>\(\Phi\) 的定义与矩阵指数</h2>
+      <p>若整个区间内 \(F(s)=F_k\) 为常矩阵，下式中的 \(F\) 即为 \(F_k\)，等号精确成立。</p>
+      <div class="equation">
+        $$\boxed{
+        \Phi(t+\Delta t,t)=e^{F\Delta t}
+        }$$
+        <span class="eq-tag">常值 F</span>
+      </div>
+      <p>矩阵指数由级数定义：</p>
+      <div class="equation">
+        $$e^{F\Delta t}
+        =
+        \mathbf I
+        +
+        F\Delta t
+        +
+        \frac{1}{2}F^2\Delta t^2
+        +
+        \frac{1}{6}F^3\Delta t^3
+        +
+        \cdots
+        =
+        \sum_{k=0}^{\infty}\frac{(F\Delta t)^k}{k!}.$$
+        <span class="eq-tag">级数</span>
+      </div>
+
+      <h3>2.1 为什么可以写成指数</h3>
+      <p>因为 \(F\) 与自己的任意次幂对易：</p>
+      <div class="equation">
+        $$F e^{F\Delta t}=e^{F\Delta t}F.$$
+        <span class="eq-tag">对易</span>
+      </div>
+      <p>所以</p>
+      <div class="equation">
+        $$\frac{\mathrm d}{\mathrm dt}e^{F(t-t_0)}
+        =
+        F e^{F(t-t_0)}
+        =
+        e^{F(t-t_0)}F,$$
+        <span class="eq-tag">求导</span>
+      </div>
+      <p>并且 \(e^{F\cdot0}=\mathbf I\)。它正好满足状态转移矩阵的定义。</p>
+
+      <h3>2.2 时变 \(F\) 时没有简单闭式</h3>
+      <p>如果 \(F(t)\) 随时间变化，一般</p>
+      <div class="equation">
+        $$\Phi(t,t_0)
+        \neq
+        \exp\left(\int_{t_0}^{t}F(s)\,\mathrm ds\right),
+        $$
+        <span class="eq-tag">一般不等</span>
+      </div>
+      <p>任意两个时刻的系数矩阵两两对易，是普通指数公式成立的一个充分条件。对一般时变系统，可以逐次代入 \(\Phi(t,t_0)=I+\int_{t_0}^{t}F(s)\Phi(s,t_0)\,\mathrm ds\)，得到按时间排序的 Peano–Baker 级数。</p>
+      <div class="equation">
+        $$\begin{aligned}
+        \Phi(t,t_0)
+        &=
+        \mathbf I
+        +
+        \int_{t_0}^{t}F(\tau_1)\,\mathrm d\tau_1\\
+        &\quad+
+        \int_{t_0}^{t}F(\tau_1)
+        \int_{t_0}^{\tau_1}F(\tau_2)\,
+        \mathrm d\tau_2\,\mathrm d\tau_1
+        +\cdots
+        \end{aligned}$$
+        <span class="eq-tag">通用级数</span>
+      </div>
+      <p>用步首 \(F_k=F(t_k)\) 代替整段的 \(F(s)\)，可得冻结系数近似 \(\Phi(t_{k+1},t_k)\approx\exp(F_k\Delta t)\)。FAST-LIO 在每个 IMU 步计算过程函数及其雅可比，再对离散的流形更新求导。由此得到的整块矩阵与冻结系统的精确矩阵指数仍有差别，见第 4 节。</p>
+    </section>
+
+    <section class="section" id="firstorder">
+      <div class="kicker">03 / First order</div>
+      <h2>一阶离散与它的误差</h2>
+      <p>先考察常系数系统，保留矩阵指数的前两项。</p>
+      <div class="equation">
+        $$\boxed{
+        \Phi
+        =
+        e^{F\Delta t}
+        =
+        \mathbf I+F\Delta t
+        +
+        O(\Delta t^2)
+        }$$
+        <span class="eq-tag">一阶</span>
+      </div>
+      <p>这就是很多 ESKF 实现里的</p>
+      <div class="equation">
+        $$\Phi\approx\mathbf I+F\Delta t.$$
+        <span class="eq-tag">欧拉离散</span>
+      </div>
+
+      <h3>3.1 一阶误差在哪里</h3>
+      <p>常值系统的首个截断项为</p>
+      <div class="equation">
+        $$\frac{1}{2}F^2\Delta t^2.$$
+        <span class="eq-tag">二阶项</span>
+      </div>
+      <p>对真实时变系统，由 \(\dot\Phi=F\Phi\) 再求一次导数，得 \(\ddot\Phi=(\dot F+F^2)\Phi\)。在步首 \(\Phi=I\)。若 \(F\) 足够光滑，则</p>
+      <div class="equation">$$\Phi(t_k+\Delta t,t_k)=I+F_k \Delta t+\tfrac12(\dot F_k+F_k^2)\Delta t^2+O(\Delta t^3).$$<span class="eq-tag">时变展开</span></div>
+      <p>\(F_k^2\) 描述误差经两个状态分块的连续传递，\(\dot F_k\) 描述步内线性化系数的变化。只保留 \(I+F_k\Delta t\) 时，单步误差一般为 \(O(\Delta t^2)\)，在固定时长、系数光滑有界的条件下，累积误差一般为 \(O(\Delta t)\)。</p>
+
+      <h3>3.2 分块看</h3>
+      <p>对固定外参的 17 维核心模型，</p>
+      <div class="equation">
+        $$\delta\mathbf x=
+        (\delta\mathbf p,\delta\boldsymbol\theta,\delta\mathbf v,
+        \delta\mathbf b_g,\delta\mathbf b_a,\delta\boldsymbol\gamma),$$
+        <span class="eq-tag">状态顺序</span>
+      </div>
+      <p>记 \(\hat R=\hat R_{GI}\)、\(\hat\omega=\omega_m-\hat b_g\)、\(\hat f=a_m-\hat b_a\)。其中 \(\hat f\) 为 IMU 系中的名义比力。由 \(\dot v=R_{GI}f+g_G\) 减去名义方程，使用 \(\operatorname{Exp}(\delta\theta)\simeq I+[\delta\theta]_\times\) 和 \([\delta\theta]_\times\hat f=-[\hat f]_\times\delta\theta\)，得到</p>
+      <div class="equation">$$\delta\dot v=-\hat R[\hat f]_\times\delta\theta-\hat R\,\delta b_a+\mathbf B_g\delta\gamma-\hat R\, n_a.$$<span class="eq-tag">速度行</span></div>
+      <p>与 \(\delta\dot p=\delta v\)、第 5 节的姿态误差方程、两类零偏的随机游走及 \(\delta\dot\gamma=0\) 合并，可得</p>
+      <div class="equation">
+        $$F=
+        \begin{bmatrix}
+        0&0&I_3&0&0&0\\
+        0&-[\hat{\boldsymbol\omega}]_\times&0&-I_3&0&0\\
+        0&-\hat{\mathbf R}[\hat{\mathbf f}]_\times&0&0&-\hat{\mathbf R}&\mathbf B_g\\
+        0&0&0&0&0&0\\
+        0&0&0&0&0&0\\
+        0&0&0&0&0&0
+        \end{bmatrix}.$$
+        <span class="eq-tag">F</span>
+      </div>
+      <div class="equation">$$G=\begin{bmatrix}
+0&amp;0&amp;0&amp;0\\-I_3&amp;0&amp;0&amp;0\\0&amp;-\hat R&amp;0&amp;0\\0&amp;0&amp;I_3&amp;0\\0&amp;0&amp;0&amp;I_3\\0&amp;0&amp;0&amp;0
+\end{bmatrix},\qquad w=\begin{bmatrix}n_g\\n_a\\n_{b_g}\\n_{b_a}\end{bmatrix}.$$<span class="eq-tag">噪声输入</span></div>
+      <p>\(F\) 的最后一行有两行标量方程，\(G\) 的最后一个块行同样为两行零。对所有状态取前向欧拉近似，得到</p>
+      <div class="equation">
+        $$\Phi\approx
+        \begin{bmatrix}
+        I&0&I\Delta t&0&0&0\\
+        0&I-[\hat{\boldsymbol\omega}]_\times \Delta t&0&-I\Delta t&0&0\\
+        0&-\hat{\mathbf R}[\hat{\mathbf f}]_\times \Delta t&I&0&-\hat{\mathbf R}\Delta t&\mathbf B_g\Delta t\\
+        0&0&0&I&0&0\\
+        0&0&0&0&I&0\\
+        0&0&0&0&0&I_2
+        \end{bmatrix}.$$
+        <span class="eq-tag">全一阶</span>
+      </div>
+      <p>矩阵右下角为 \(I_2\)，其余对角单位块均为 \(I_3\)。这里的 \(\Phi\) 作用于误差坐标；名义姿态本身按旋转群运算推进，具体过程见下两节。</p>
+    </section>
+
+    <section class="section" id="hybrid">
+<div class="kicker">04 / Hybrid discretization</div>
+<h2>FAST-LIO 对离散状态方程求导</h2>
+<p>一个 IMU 区间采用代表该区间的角速度和比力。在步首计算过程函数及其雅可比。写出名义状态的一步更新，可看出不同误差块来自哪里。对固定外参模型，主要更新为</p>
+<div class="equation">$$\begin{aligned}\hat p_{k+1}&amp;=\hat p_k+\Delta t\hat v_k,\\\hat R_{k+1}&amp;=\hat R_k\operatorname{Exp}(\hat\omega_k\Delta t),\\\hat v_{k+1}&amp;=\hat v_k+\Delta t(\hat R_k\hat f_k+\hat g_{G,k}),\qquad \hat g_{G,k+1}=\hat g_{G,k}.\end{aligned}$$<span class="eq-tag">离散名义状态</span></div>
+<p>两类零偏在名义预测中取常值。把步首状态增加一个局部扰动，按同一离散模型推进，再在步末名义点计算局部差。这个映射在零扰动处的导数给出实现中的一步误差转移矩阵。令 \(\phi=\hat\omega_k \Delta t\)，省略步首下标，有</p>
+<div class="equation">$$F_{x1}=\begin{bmatrix}I_3&amp;0&amp;\Delta t I_3&amp;0&amp;0&amp;0\\0&amp;\operatorname{Exp}(-\phi)&amp;0&amp;-\Delta tJ_r(\phi)&amp;0&amp;0\\0&amp;-\Delta t\hat R[\hat f]_\times&amp;I_3&amp;0&amp;-\Delta t\hat R&amp;\Delta t\mathbf B_g\\0&amp;0&amp;0&amp;I_3&amp;0&amp;0\\0&amp;0&amp;0&amp;0&amp;I_3&amp;0\\0&amp;0&amp;0&amp;0&amp;0&amp;I_2\end{bmatrix}.$$<span class="eq-tag">离散雅可比</span></div>
+<p>例如位置更新只使用步首速度，因此 \((F_{x1})_{pv}=\Delta tI_3\)，而 \((F_{x1})_{p\gamma}=0\)。速度使用步首名义姿态与重力，因此速度行保留了 \(\Delta t\mathbf B_g\)。零偏自身的确定性转移为 \(I_3\)，随机游走由噪声项进入协方差。</p>
+      <p>这里的 \(p_{k+1}=p_k+\Delta t v_k\) 指 <code>state_ikfom::oplus</code> 的滤波器状态更新；点云去畸变时另用
+      \(p+v \Delta t+\tfrac12a \Delta t^2\) 计算扫描内位姿。两者用途不同，不能因为去畸变公式里有 \(1/2\) 就认为滤波器协方差也包含该项。</p>
+<p>源码先用步首状态求 <code>f_x</code>、<code>f_w</code>，再由 <code>oplus</code> 推进名义状态。对旋转分块用指数映射设置误差转移的对角块，并用 <code>A_matrix</code> 变换旋转行的导数。球面分块用局部坐标微分在相邻切空间之间变换。最终组合为</p>
+<pre><code>F_x1 += f_x_final * dt;&#10;P_ = F_x1 * P_ * F_x1.transpose()&#10;   + (dt * f_w_final) * Q * (dt * f_w_final).transpose();</code></pre>
+<p>这里的 <code>f_x_final</code> 已经包含流形微分，不能把第 3 节的连续 \(F\) 直接代入该语句，否则会重复计入姿态的旋转项。\(F_{x1}\) 是所选离散状态更新的局部雅可比。对原始连续动力学，位置和速度仍采用一阶方法，某些分块在步内恒定输入下有精确形式。<a href="https://github.com/hku-mars/FAST_LIO/blob/main/include/use-ikfom.hpp">过程函数及其雅可比</a> · <a href="https://github.com/hku-mars/FAST_LIO/blob/main/include/IKFoM_toolkit/esekfom/esekfom.hpp">预测实现</a></p>
+</section>
+
+    <section class="section" id="attitude">
+<div class="kicker">05 / SO(3) block</div>
+<h2>右扰动下的姿态转移与零偏分块</h2>
+<h3>5.1 负号来自相对旋转的求导</h3>
+<p>记相对旋转 \(E=\hat R_{GI}^\top R_{GI}=\operatorname{Exp}(\delta\theta)\)。真实角速度 \(\omega=\hat\omega-\delta b_g-n_g\)，且 \(\dot R_{GI}=R_{GI}[\omega]_\times\)，\(\dot{\hat R}_{GI}=\hat R_{GI}[\hat\omega]_\times\)。由乘积求导，</p>
+<div class="equation">$$\dot E=-[\hat\omega]_\times E+E[\omega]_\times .$$<span class="eq-tag">相对旋转</span></div>
+<p>代入 \(E\simeq I+[\delta\theta]_\times\)，舍去扰动乘积，并用 \([u]_\times[v]_\times-[v]_\times[u]_\times=[u\times v]_\times\)，得到</p>
+<div class="equation">$$\delta\dot\theta=-[\hat\omega]_\times\delta\theta-\delta b_g-n_g.$$<span class="eq-tag">连续误差</span></div>
+<h3>5.2 角速度常值时的两个精确分块</h3>
+<p>这里的“精确”不是对整个非线性系统而言，而是对<strong>本步内线性化后的姿态误差方程</strong>而言。条件是：名义角速度 \(\hat{\boldsymbol\omega}_k\) 在步内常值，陀螺噪声与零偏随机游走噪声置零，零偏误差在步内视为常值。</p>
+
+<h4>5.2.1 本步的姿态误差方程</h4>
+<p>由 5.1，姿态误差满足</p>
+<div class="equation">$$\dot{\delta\boldsymbol\theta}
+=-[\hat{\boldsymbol\omega}]_\times\delta\boldsymbol\theta
+-\delta\mathbf b_g-\mathbf n_g.$$
+<span class="eq-tag">连续误差</span></div>
+<p>令</p>
+<div class="equation">$$\Omega=[\hat{\boldsymbol\omega}_k]_\times,
+\qquad
+\mathbf n_g=0,
+\qquad
+\delta\mathbf b_g(s)=\delta\mathbf b_{g,k}.$$
+<span class="eq-tag">步内条件</span></div>
+<p>于是方程变为常系数线性方程：</p>
+<div class="equation">$$\boxed{
+\dot{\delta\boldsymbol\theta}
+=-\Omega\,\delta\boldsymbol\theta
+-\delta\mathbf b_{g,k}
+}$$
+<span class="eq-tag">常系数</span></div>
+
+<h4>5.2.2 用积分因子求解</h4>
+<p>把方程写成</p>
+<div class="equation">$$\dot{\delta\boldsymbol\theta}
++\Omega\,\delta\boldsymbol\theta
+=-\delta\mathbf b_{g,k}.$$
+<span class="eq-tag">标准形式</span></div>
+<p>两边左乘 \(e^{\Omega t}\)：</p>
+<div class="equation">$$e^{\Omega t}\dot{\delta\boldsymbol\theta}
++e^{\Omega t}\Omega\,\delta\boldsymbol\theta
+=-e^{\Omega t}\delta\mathbf b_{g,k}.$$
+<span class="eq-tag">积分因子</span></div>
+<p>左边是乘积的导数：</p>
+<div class="equation">$$\frac{\mathrm d}{\mathrm dt}
+\left(e^{\Omega t}\delta\boldsymbol\theta\right)
+=-e^{\Omega t}\delta\mathbf b_{g,k}.$$
+<span class="eq-tag">乘积求导</span></div>
+<p>从 \(0\) 积分到 \(\Delta t\)：</p>
+<div class="equation">$$e^{\Omega\Delta t}\delta\boldsymbol\theta_{k+1}
+-\delta\boldsymbol\theta_k
+=-\int_0^{\Delta t}e^{\Omega s}
+\,\mathrm ds\;\delta\mathbf b_{g,k}.$$
+<span class="eq-tag">定积分</span></div>
+<p>两边左乘 \(e^{-\Omega\Delta t}\)：</p>
+<div class="equation">$$\boxed{
+\delta\boldsymbol\theta_{k+1}
+=e^{-\Omega\Delta t}\delta\boldsymbol\theta_k
+-\left(
+\int_0^{\Delta t}
+e^{-\Omega(\Delta t-s)}
+\,\mathrm ds
+\right)
+\delta\mathbf b_{g,k}
+}$$
+<span class="eq-tag">条件解</span></div>
+
+<h4>5.2.3 积分写成右雅可比</h4>
+<p>令</p>
+<div class="equation">$$\phi=\Omega\Delta t=\hat{\boldsymbol\omega}_k\Delta t.$$
+<span class="eq-tag">旋转向量</span></div>
+<p>对积分做变量替换：</p>
+<div class="equation">$$u=\frac{\Delta t-s}{\Delta t},
+\qquad
+s=\Delta t(1-u),
+\qquad
+\mathrm ds=-\Delta t\,\mathrm du.$$
+<span class="eq-tag">变量替换</span></div>
+<p>当 \(s=0\) 时 \(u=1\)，当 \(s=\Delta t\) 时 \(u=0\)，所以</p>
+<div class="equation">$$\int_0^{\Delta t}
+e^{-\Omega(\Delta t-s)}\,\mathrm ds
+=
+\Delta t\int_0^1
+e^{-u[\phi]_\times}
+\,\mathrm du.$$
+<span class="eq-tag">积分变换</span></div>
+<p>定义旋转群的右雅可比：</p>
+<div class="equation">$$\boxed{
+\mathbf J_r(\phi)
+=
+\int_0^1
+\exp\left(-u[\phi]_\times\right)
+\,\mathrm du
+}$$
+<span class="eq-tag">右雅可比</span></div>
+<p>于是</p>
+<div class="equation">$$\boxed{
+\int_0^{\Delta t}
+e^{-\Omega(\Delta t-s)}\,\mathrm ds
+=
+\Delta t\,\mathbf J_r(\phi)
+}$$
+<span class="eq-tag">积分结果</span></div>
+<p>代回条件解：</p>
+<div class="equation">$$\boxed{
+\delta\boldsymbol\theta_{k+1}
+=
+e^{-\Omega\Delta t}\delta\boldsymbol\theta_k
+-
+\Delta t\,\mathbf J_r(\phi)\delta\mathbf b_{g,k}
+}$$
+<span class="eq-tag">姿态传播</span></div>
+
+<h4>5.2.4 \(\mathbf J_r(\phi)\) 的显式形式</h4>
+<p>由 Rodrigues 公式：</p>
+<div class="equation">$$e^{-u[\phi]_\times}
+=
+I_3
+-
+\sin(u\alpha)\frac{[\phi]_\times}{\alpha}
++
+\left(1-\cos(u\alpha)\right)
+\frac{[\phi]_\times^2}{\alpha^2},
+\qquad
+\alpha=\|\phi\|.$$
+<span class="eq-tag">Rodrigues</span></div>
+<p>从 \(0\) 到 \(1\) 对 \(u\) 积分：</p>
+<div class="equation">$$\int_0^1\sin(u\alpha)\,\mathrm du
+=
+\frac{1-\cos\alpha}{\alpha},
+\qquad
+\int_0^1\left(1-\cos(u\alpha)\right)\mathrm du
+=
+1-\frac{\sin\alpha}{\alpha}.$$
+<span class="eq-tag">两个积分</span></div>
+<p>因此</p>
+<div class="equation">$$\boxed{
+\mathbf J_r(\phi)
+=
+I_3
+-
+\frac{1-\cos\alpha}{\alpha^2}[\phi]_\times
++
+\frac{\alpha-\sin\alpha}{\alpha^3}[\phi]_\times^2
+},
+\qquad
+\mathbf J_r(0)=I_3.$$
+<span class="eq-tag">显式公式</span></div>
+
+<h4>5.2.5 读出两个精确分块</h4>
+<p>由</p>
+<div class="equation">$$\delta\boldsymbol\theta_{k+1}
+=
+e^{-\Omega\Delta t}\delta\boldsymbol\theta_k
+-
+\Delta t\,\mathbf J_r(\phi)\delta\mathbf b_{g,k},
+$$
+<span class="eq-tag">已解形式</span></div>
+<p>可直接读出</p>
+<div class="equation">$$\boxed{
+\Phi_{\theta\theta}
+=
+e^{-\Omega\Delta t}
+=
+\operatorname{Exp}(-\phi),
+\qquad
+\Phi_{\theta b_g}
+=
+-\Delta t\,\mathbf J_r(\phi)
+}$$
+<span class="eq-tag">两个分块</span></div>
+<p>其中 \(\phi=\hat{\boldsymbol\omega}_k\Delta t\)。当角速度为零时，</p>
+<div class="equation">$$\Phi_{\theta\theta}=I_3,
+\qquad
+\Phi_{\theta b_g}=-\Delta t I_3,
+$$
+<span class="eq-tag">零角速度检查</span></div>
+<p>所以 \(\delta\boldsymbol\theta_{k+1}=\delta\boldsymbol\theta_k-\Delta t\,\delta\mathbf b_{g,k}\)，负号与“零偏估小、姿态估计转快”的直觉一致。</p>
+
+<h4>5.2.6 噪声项去了哪里</h4>
+<p>完整方程中还有 \(-\mathbf n_g\)。它的贡献是</p>
+<div class="equation">$$-\int_0^{\Delta t}
+e^{-\Omega(\Delta t-s)}
+\mathbf n_g(t_k+s)
+\,\mathrm ds.$$
+<span class="eq-tag">陀螺噪声积分</span></div>
+<p>这一项均值为零，因此不改变确定性状态转移矩阵 \(\Phi\)，但会进入过程噪声协方差 \(Q_d\)。零偏随机游走噪声同理：如果 \(\delta\mathbf b_g\) 在步内变化，就不能当成常值，需要把它的噪声积分一并算进 \(Q_d\)。</p>
+
+<h4>5.2.7 源码对应</h4>
+<p>源码中：</p>
+<div class="code-block">
+<div class="code-head"><span>esekfom.hpp · predict()</span><span>姿态块</span></div>
+<pre><code>seg_SO3 = -omega * dt;
+res = Exp(seg_SO3);
+A = A_matrix(seg_SO3);</code></pre>
+</div>
+<p>对应关系是</p>
+<div class="equation">$$\Phi_{\theta\theta}
+=
+\operatorname{Exp}(-\phi),
+\qquad
+\mathbf J_l(-\phi)=\mathbf J_r(\phi),
+\qquad
+\Phi_{\theta b_g}
+=
+-\Delta t\,\mathbf J_r(\phi).
+$$
+<span class="eq-tag">源码映射</span></div>
+<p>所以 <code>A_matrix(-φ)</code> 正好给出交叉块需要的 \(\mathbf J_r(\phi)\)。把 \(\Phi_{\theta\theta}\) 简化为 \(I_3-\Omega\Delta t\) 是合法的一阶近似，截断误差从 \(\Delta t^2\) 开始；但源码保留了完整的指数映射，以维持姿态在 \(SO(3)\) 上的一致性。</p>
+
+<div class="callout callout--warn">
+<div class="callout__label">排版提醒</div>
+<p>积分上限必须写成 <code>\int_0^{\Delta t}</code>。如果写成 <code>\int_0^\Delta t</code>，花括号缺失，\(t\) 会掉到积分号外，显示成多乘一个 \(t\) 的错误公式。</p>
+</div>
+
+</section>
+
+    <section class="section" id="gravity">
+<div class="kicker">06 / Gravity block</div>
+<h2>重力方向的二维误差与球面更新</h2>
+<h3>6.1 从模长约束确定自由度</h3>
+<p>在局部地图内，设世界系重力模长 \(g_0\) 已知，名义值与真值均位于半径为 \(g_0\) 的球面。取过名义点的球面曲线 \(g(0)=\hat g_G\)，对恒等式 \(g(\epsilon)^\top g(\epsilon)=g_0^2\) 求导，可得</p>
+<div class="equation">$$\hat g_G^\top g'(0)=0,\qquad T_{\hat g_G}S^2_{g_0}=\{u\in\mathbb R^3:\hat g_G^\top u=0\}.$$<span class="eq-tag">切空间</span></div>
+<p>因此局部方向误差只需两个独立分量。下文把这两个分量 \(\delta\gamma\in\mathbb R^2\) 定义为旋转角坐标，单位为弧度。\(g_G,\hat g_G\) 仍由世界系中的三个加速度分量表示。</p>
+<h3>6.2 从两个角分量得到重力变化量</h3>
+<p>取 \(\mathbf B_x=[e_1\ e_2]\in\mathbb R^{3\times2}\)，其列为垂直于 \(\hat g_G\) 的正交单位向量。这个基在当前名义点选定。先将 \(\delta\gamma\) 展成世界系旋转向量 \(\mathbf B_x\delta\gamma\)，再用该旋转作用于名义重力。IKFoM 的局部更新写为</p>
+<div class="equation">$$g_G=\hat g_G\boxplus\delta\gamma=\operatorname{Exp}\big(\mathbf B_x\delta\gamma\big)\hat g_G,\quad \mathbf B_x^\top \mathbf B_x=I_2,\quad \mathbf B_x^\top\hat g_G=0.$$<span class="eq-tag">球面更新</span></div>
+<p>因为旋转保持向量长度，对任意局部增量都有 \(\|g_G\|=g_0\)。在零扰动处展开指数映射，并用 \([u]_\times v=-[v]_\times u\)，得</p>
+<div class="equation">$$\begin{aligned}g_G&amp;=\hat g_G+[\mathbf B_x\delta\gamma]_\times\hat g_G+O(\|\delta\gamma\|^2)\\&amp;=\hat g_G+\mathbf B_g\delta\gamma+O(\|\delta\gamma\|^2),\qquad \mathbf B_g=-[\hat g_G]_\times \mathbf B_x.\end{aligned}$$<span class="eq-tag">重力雅可比</span></div>
+<p>\(\mathbf B_x\) 将二维角度映射为三维旋转向量，\(\mathbf B_g\) 将同一角度映射为三维重力变化量。由 \([g]_\times^\top[g]_\times=\|g\|^2I-gg^\top\) 得 \(\mathbf B_g^\top \mathbf B_g=g_0^2I_2\)。当其他资料用正交单位切基 \(E=\mathbf B_g/g_0\) 直接表示物理扰动时，其二维坐标为 \(u=g_0\delta\gamma\)，于是 \(Eu=\mathbf B_g\delta\gamma\)。这一换算也适用于协方差，即 \(P_{uu}=g_0^2P_{\gamma\gamma}\)。</p>
+<p>零扰动处，从三维切向位移还原角坐标的微分为 \(\mathbf N_g=\mathbf B_g^\top/g_0^2\)。因此</p>
+<div class="equation">$$\mathbf N_g\mathbf B_g=I_2,\qquad \mathbf B_g\mathbf N_g=I_3-\frac{\hat g_G\hat g_G^\top}{g_0^2}.$$<span class="eq-tag">双向映射</span></div>
+<p>第一个乘积保留全部两个局部自由度，第二个乘积将三维位移投影到切平面。源码中的 <code>S2_Mx(0)</code> 和 <code>S2_Nx_yy</code> 分别对应 \(\mathbf B_g\) 和 \(\mathbf N_g\)。</p>
+<h3>6.2.1 证明补全：从模长约束到球面更新</h3>
+<p>下面把 6.1–6.2 中使用的几个结论展开证明。核心只有一句话：重力是半径为 \(g_0\) 的球面上的点，二维角坐标通过旋转把该点沿球面移动，因此一阶扰动必须落在切平面内。</p>
+
+<h4>（1）模长约束为什么给出二维切空间</h4>
+<p>设</p>
+<div class="equation">$$\|\mathbf g_G\|^2=\mathbf g_G^\top\mathbf g_G=g_0^2.$$
+<span class="eq-tag">球面约束</span></div>
+<p>取一条过名义点 \(\hat{\mathbf g}_G\) 的球面曲线 \(\mathbf g(\epsilon)\)，满足 \(\mathbf g(0)=\hat{\mathbf g}_G\)，且始终在球面上。对约束两边关于 \(\epsilon\) 求导：</p>
+<div class="equation">$$\frac{\mathrm d}{\mathrm d\epsilon}
+\big(\mathbf g(\epsilon)^\top\mathbf g(\epsilon)\big)
+=
+2\mathbf g(\epsilon)^\top\mathbf g'(\epsilon)=0.$$
+<span class="eq-tag">求导</span></div>
+<p>在 \(\epsilon=0\) 处：</p>
+<div class="equation">$$\boxed{
+\hat{\mathbf g}_G^\top\mathbf g'(0)=0
+}$$
+<span class="eq-tag">切向条件</span></div>
+<p>所以一阶扰动必须与重力方向正交：</p>
+<div class="equation">$$T_{\hat{\mathbf g}_G}S^2
+=
+\{\mathbf u\in\mathbb R^3:\hat{\mathbf g}_G^\top\mathbf u=0\}.$$
+<span class="eq-tag">切平面</span></div>
+<p>三个分量减去一个约束，剩下 \(3-1=2\) 个独立自由度。因此 \(\delta\boldsymbol\gamma\in\mathbb R^2\)，而不是三维。</p>
+
+<h4>（2）切基 \(\mathbf B_x\) 的构造</h4>
+<p>取任意一个不与 \(\hat{\mathbf g}_G\) 平行的单位向量 \(\mathbf e\)，先做 Gram–Schmidt 正交化：</p>
+<div class="equation">$$\tilde{\mathbf b}_1
+=
+\mathbf e-\hat{\mathbf g}_G(\hat{\mathbf g}_G^\top\mathbf e),
+\qquad
+\mathbf b_1
+=
+\frac{\tilde{\mathbf b}_1}{\|\tilde{\mathbf b}_1\|}.$$
+<span class="eq-tag">第一列</span></div>
+<p>再取</p>
+<div class="equation">$$\mathbf b_2=\hat{\mathbf g}_G\times\mathbf b_1.$$
+<span class="eq-tag">第二列</span></div>
+<p>于是</p>
+<div class="equation">$$\mathbf B_x=[\mathbf b_1\ \mathbf b_2]\in\mathbb R^{3\times2},
+\qquad
+\mathbf B_x^\top\mathbf B_x=I_2,
+\qquad
+\mathbf B_x^\top\hat{\mathbf g}_G=0.$$
+<span class="eq-tag">正交切基</span></div>
+<p>这两列张成 \(\hat{\mathbf g}_G\) 处的切平面。注意 \(\mathbf B_x\) 不是唯一的：在切平面内旋转它，仍然得到合法切基，只是 \(\delta\boldsymbol\gamma\) 的坐标表示跟着旋转。</p>
+
+<h4>（3）精确球面更新为什么保持模长</h4>
+<p>定义</p>
+<div class="equation">$$\mathbf g_G
+=
+\hat{\mathbf g}_G\boxplus\delta\boldsymbol\gamma
+=
+\operatorname{Exp}\left(\mathbf B_x\delta\boldsymbol\gamma\right)
+\hat{\mathbf g}_G.$$
+<span class="eq-tag">球面更新</span></div>
+<p>旋转矩阵 \(\operatorname{Exp}(\mathbf u)\) 是正交矩阵，所以</p>
+<div class="equation">$$\left\|\operatorname{Exp}(\mathbf u)\hat{\mathbf g}_G\right\|
+=
+\|\hat{\mathbf g}_G\|
+=
+g_0.$$
+<span class="eq-tag">保长度</span></div>
+<p>因此无论 \(\delta\boldsymbol\gamma\) 多大，更新后的重力都严格落在半径为 \(g_0\) 的球面上，不需要再额外归一化。</p>
+
+<h4>（4）一阶展开给出的 \(\mathbf B_g\)</h4>
+<p>令</p>
+<div class="equation">$$\mathbf u=\mathbf B_x\delta\boldsymbol\gamma,
+\qquad
+\mathbf u^\top\hat{\mathbf g}_G=0.$$
+<span class="eq-tag">切向量</span></div>
+<p>旋转的指数映射展开为</p>
+<div class="equation">$$\operatorname{Exp}(\mathbf u)
+=
+I+[\mathbf u]_\times
++\frac12[\mathbf u]_\times^2
++O(\|\mathbf u\|^3).$$
+<span class="eq-tag">指数展开</span></div>
+<p>因此</p>
+<div class="equation">$$\begin{aligned}
+\mathbf g_G
+&=
+\hat{\mathbf g}_G
++[\mathbf u]_\times\hat{\mathbf g}_G
++\frac12[\mathbf u]_\times^2\hat{\mathbf g}_G
++O(\|\mathbf u\|^3).
+\end{aligned}$$
+<span class="eq-tag">展开</span></div>
+<p>因为 \(\mathbf u^\top\hat{\mathbf g}_G=0\)，有</p>
+<div class="equation">$$[\mathbf u]_\times^2\hat{\mathbf g}_G
+=
+\mathbf u(\mathbf u^\top\hat{\mathbf g}_G)
+-\|\mathbf u\|^2\hat{\mathbf g}_G
+=
+-\|\mathbf u\|^2\hat{\mathbf g}_G.$$
+<span class="eq-tag">二阶项</span></div>
+<p>所以</p>
+<div class="equation">$$\mathbf g_G
+=
+\hat{\mathbf g}_G
++[\mathbf u]_\times\hat{\mathbf g}_G
+-\frac12\|\mathbf u\|^2\hat{\mathbf g}_G
++O(\|\mathbf u\|^3).$$
+<span class="eq-tag">分解</span></div>
+<p>第一项是名义重力；第二项在切平面内，是一阶扰动；第三项沿重力方向，是二阶径向修正。因此一阶模型只需保留第二项：</p>
+<div class="equation">$$\mathbf g_G
+=
+\hat{\mathbf g}_G
++[\mathbf B_x\delta\boldsymbol\gamma]_\times
+\hat{\mathbf g}_G
++O(\|\delta\boldsymbol\gamma\|^2).$$
+<span class="eq-tag">一阶</span></div>
+<p>利用</p>
+<div class="equation">$$[\mathbf u]_\times\hat{\mathbf g}_G
+=
+-[\hat{\mathbf g}_G]_\times\mathbf u,$$
+<span class="eq-tag">叉乘恒等式</span></div>
+<p>得到</p>
+<div class="equation">$$\boxed{
+\mathbf g_G
+=
+\hat{\mathbf g}_G
++
+\mathbf B_g\delta\boldsymbol\gamma
++O(\|\delta\boldsymbol\gamma\|^2),
+\qquad
+\mathbf B_g
+=
+-[\hat{\mathbf g}_G]_\times\mathbf B_x
+}$$
+<span class="eq-tag">重力雅可比</span></div>
+
+<h4>（5）\(\mathbf B_g\) 两列正交但长度为 \(g_0\)</h4>
+<p>由</p>
+<div class="equation">$$[\hat{\mathbf g}_G]_\times^\top
+[\hat{\mathbf g}_G]_\times
+=
+g_0^2I-\hat{\mathbf g}_G\hat{\mathbf g}_G^\top,$$
+<span class="eq-tag">叉乘矩阵性质</span></div>
+<p>以及 \(\mathbf B_x^\top\hat{\mathbf g}_G=0\)，可得</p>
+<div class="equation">$$\begin{aligned}
+\mathbf B_g^\top\mathbf B_g
+&=
+\mathbf B_x^\top
+[\hat{\mathbf g}_G]_\times^\top
+[\hat{\mathbf g}_G]_\times
+\mathbf B_x\\
+&=
+\mathbf B_x^\top
+\left(g_0^2I-\hat{\mathbf g}_G\hat{\mathbf g}_G^\top\right)
+\mathbf B_x\\
+&=
+g_0^2\mathbf B_x^\top\mathbf B_x
+=
+g_0^2I_2.
+\end{aligned}$$
+<span class="eq-tag">尺度</span></div>
+<p>所以 \(\mathbf B_g\) 的两列互相正交，但长度都是 \(g_0\)，不是单位向量。若归一化：</p>
+<div class="equation">$$\mathbf E=\frac{\mathbf B_g}{g_0},
+\qquad
+\mathbf E^\top\mathbf E=I_2,$$
+<span class="eq-tag">单位切基</span></div>
+<p>则 \(\mathbf E\) 才是单位正交基。</p>
+
+<h4>（6）从三维切向位移回到二维角坐标</h4>
+<p>定义</p>
+<div class="equation">$$\mathbf N_g=\frac{\mathbf B_g^\top}{g_0^2}.$$
+<span class="eq-tag">逆映射</span></div>
+<p>则</p>
+<div class="equation">$$\mathbf N_g\mathbf B_g
+=
+\frac{\mathbf B_g^\top\mathbf B_g}{g_0^2}
+=
+I_2.$$
+<span class="eq-tag">左逆</span></div>
+<p>并且</p>
+<div class="equation">$$\mathbf B_g\mathbf N_g
+=
+\frac{\mathbf B_g\mathbf B_g^\top}{g_0^2}
+=
+I_3-\frac{\hat{\mathbf g}_G\hat{\mathbf g}_G^\top}{g_0^2}.$$
+<span class="eq-tag">投影</span></div>
+<p>第一式说明二维角坐标可以唯一恢复；第二式说明它只恢复切平面分量，沿重力方向的分量被投影掉。源码中的 <code>S2_Mx(0)</code> 和 <code>S2_Nx_yy</code> 分别对应 \(\mathbf B_g\) 与 \(\mathbf N_g\)。</p>
+
+<h4>（7）单位切基下的协方差换算</h4>
+<p>若使用单位切基 \(\mathbf E=\mathbf B_g/g_0\)，并记二维物理位移为</p>
+<div class="equation">$$\mathbf u=g_0\delta\boldsymbol\gamma,$$
+<span class="eq-tag">单位坐标</span></div>
+<p>则</p>
+<div class="equation">$$\mathbf E\mathbf u
+=
+\frac{\mathbf B_g}{g_0}\,g_0\delta\boldsymbol\gamma
+=
+\mathbf B_g\delta\boldsymbol\gamma.$$
+<span class="eq-tag">同一物理扰动</span></div>
+<p>因此两种坐标下的协方差满足</p>
+<div class="equation">$$\boxed{
+P_{\mathbf u\mathbf u}
+=
+g_0^2P_{\gamma\gamma}
+}$$
+<span class="eq-tag">尺度换算</span></div>
+<p>如果论文或源码使用单位切基，必须使用 \(P_{\mathbf u\mathbf u}\)；如果使用本文的角坐标，则使用 \(P_{\gamma\gamma}\)。两者不能混用。</p>
+
+<h4>（8）球面更新与归一化 retraction</h4>
+<p>精确更新是</p>
+<div class="equation">$$\mathbf g_G^+
+=
+\operatorname{Exp}\left(\mathbf B_x\delta\boldsymbol\gamma\right)
+\mathbf g_G.$$
+<span class="eq-tag">精确</span></div>
+<p>也可以使用归一化 retraction：</p>
+<div class="equation">$$\mathbf g_G^+
+=
+g_0
+\frac{\mathbf g_G+\mathbf B_g\delta\boldsymbol\gamma}
+{\left\|\mathbf g_G+\mathbf B_g\delta\boldsymbol\gamma\right\|}.$$
+<span class="eq-tag">retraction</span></div>
+<p>它在零扰动处与指数映射具有相同的一阶导数，并且严格保持模长 \(g_0\)。展开分母：</p>
+<div class="equation">$$\left\|\mathbf g_G+\mathbf B_g\delta\boldsymbol\gamma\right\|^2
+=
+g_0^2+\|\mathbf B_g\delta\boldsymbol\gamma\|^2
+=
+g_0^2+g_0^2\|\delta\boldsymbol\gamma\|^2,$$
+<span class="eq-tag">勾股</span></div>
+<p>所以归一化只改变二阶项，不改变一阶切向扰动。</p>
+
+<h4>（9）更新后为什么要重新计算切基</h4>
+<p>更新前，切基是在 \(\hat{\mathbf g}_G\) 处构造的，满足</p>
+<div class="equation">$$\mathbf B_x^\top\hat{\mathbf g}_G=0.$$
+<span class="eq-tag">旧基点</span></div>
+<p>更新后，名义重力变为 \(\hat{\mathbf g}_G^+\)。旧的 \(\mathbf B_x\) 一般不再与新的重力正交，因此</p>
+<div class="equation">$$\mathbf B_x^+\neq\mathbf B_x,
+\qquad
+\mathbf B_g^+
+=
+-[\hat{\mathbf g}_G^+]_\times\mathbf B_x^+.$$
+<span class="eq-tag">新基点</span></div>
+<p>所以每次注入重力修正后，都要在新名义点重新计算切基，并把误差协方差搬运到新切空间。第 8.3 节的重置雅可比 \(T_\gamma=N_{\hat g^+}M_{\hat g}(e_*)\) 就是完成这一步的。</p>
+
+<div class="callout callout--gold">
+<div class="callout__label">这一段证明的结论</div>
+<p>一阶重力误差是切平面内的二维向量；\(\mathbf B_x\) 给出单位正交切基，\(\mathbf B_g\) 给出带 \(g_0\) 尺度的三维重力雅可比；球面指数映射严格保持模长；归一化 retraction 与指数映射一阶等价；协方差必须在角坐标和单位切基之间按 \(g_0^2\) 换算。</p>
+</div>
+
+<h3>6.3 二维误差怎样传给速度和位置</h3>
+<p>这一段只考察重力误差对速度、位置的传播。姿态误差、加计零偏误差和噪声的影响先置零，以便单独读出 \(\Phi\) 的重力列。</p>
+
+<h4>6.3.1 只保留重力项的误差方程</h4>
+<p>由 6.2，速度误差中的重力项是</p>
+<div class="equation">$$\delta\mathbf a_G=\mathbf B_g\delta\boldsymbol\gamma.$$
+<span class="eq-tag">重力加速度误差</span></div>
+<p>于是只保留重力项时：</p>
+<div class="equation">$$\boxed{
+\dot{\delta\mathbf p}=\delta\mathbf v,
+\qquad
+\dot{\delta\mathbf v}=\mathbf B_g\delta\boldsymbol\gamma,
+\qquad
+\dot{\delta\boldsymbol\gamma}=\mathbf 0
+}$$
+<span class="eq-tag">重力子系统</span></div>
+<p>IMU 预测期间，名义重力 \(\hat{\mathbf g}_G\) 与局部切基保持不变，因此 \(\mathbf B_g\) 在本步内视为常值。初始条件记为</p>
+<div class="equation">$$\delta\mathbf p(0)=\delta\mathbf p_k,
+\qquad
+\delta\mathbf v(0)=\delta\mathbf v_k,
+\qquad
+\delta\boldsymbol\gamma(0)=\delta\boldsymbol\gamma_k.$$
+<span class="eq-tag">初值</span></div>
+
+<h4>6.3.2 依次积分</h4>
+<p>因为 \(\dot{\delta\boldsymbol\gamma}=\mathbf 0\)，重力误差在步内不变：</p>
+<div class="equation">$$\boxed{
+\delta\boldsymbol\gamma(t)=\delta\boldsymbol\gamma_k
+}$$
+<span class="eq-tag">常值</span></div>
+<p>代入速度方程：</p>
+<div class="equation">$$\dot{\delta\mathbf v}
+=
+\mathbf B_g\delta\boldsymbol\gamma_k.$$
+<span class="eq-tag">常值加速度</span></div>
+<p>从 \(0\) 积分到 \(t\)：</p>
+<div class="equation">$$\boxed{
+\delta\mathbf v(t)
+=
+\delta\mathbf v_k
++
+t\,\mathbf B_g\delta\boldsymbol\gamma_k
+}$$
+<span class="eq-tag">速度</span></div>
+<p>再代入 \(\dot{\delta\mathbf p}=\delta\mathbf v\)：</p>
+<div class="equation">$$\delta\mathbf p(t)
+=
+\delta\mathbf p_k
++
+\int_0^t
+\left(
+\delta\mathbf v_k
++
+s\,\mathbf B_g\delta\boldsymbol\gamma_k
+\right)
+\mathrm ds.$$
+<span class="eq-tag">位置积分</span></div>
+<p>得到</p>
+<div class="equation">$$\boxed{
+\delta\mathbf p(t)
+=
+\delta\mathbf p_k
++
+t\,\delta\mathbf v_k
++
+\frac12t^2\mathbf B_g\delta\boldsymbol\gamma_k
+}$$
+<span class="eq-tag">位置</span></div>
+
+<h4>6.3.3 取 \(t=\Delta t\)</h4>
+<div class="equation">$$\boxed{
+\begin{aligned}
+\delta\boldsymbol\gamma_{k+1}
+&=\delta\boldsymbol\gamma_k,\\
+\delta\mathbf v_{k+1}
+&=\delta\mathbf v_k
++\Delta t\,\mathbf B_g\delta\boldsymbol\gamma_k,\\
+\delta\mathbf p_{k+1}
+&=\delta\mathbf p_k
++\Delta t\,\delta\mathbf v_k
++\frac12\Delta t^2\mathbf B_g\delta\boldsymbol\gamma_k.
+\end{aligned}
+}$$
+<span class="eq-tag">一步传播</span></div>
+<p>因此重力对应的三个转移块是</p>
+<div class="equation">$$\boxed{
+\Phi_{\gamma\gamma}=I_2,
+\qquad
+\Phi_{\mathbf v\gamma}
+=
+\Delta t\,\mathbf B_g,
+\qquad
+\Phi_{\mathbf p\gamma}
+=
+\frac12\Delta t^2\,\mathbf B_g
+}$$
+<span class="eq-tag">重力列</span></div>
+
+<h4>6.3.4 用矩阵指数复核</h4>
+<p>只取 \((\delta\mathbf p,\delta\mathbf v,\delta\boldsymbol\gamma)\) 三个块，连续矩阵为</p>
+<div class="equation">$$F_\gamma=
+\begin{bmatrix}
+0&I_3&0\\
+0&0&\mathbf B_g\\
+0&0&0
+\end{bmatrix}.$$
+<span class="eq-tag">子系统</span></div>
+<p>它的幂为</p>
+<div class="equation">$$F_\gamma^2=
+\begin{bmatrix}
+0&0&\mathbf B_g\\
+0&0&0\\
+0&0&0
+\end{bmatrix},
+\qquad
+F_\gamma^3=0.$$
+<span class="eq-tag">幂零</span></div>
+<p>因此</p>
+<div class="equation">$$\begin{aligned}
+e^{F_\gamma\Delta t}
+&=
+I+F_\gamma\Delta t
++\frac12F_\gamma^2\Delta t^2\\
+&=
+\begin{bmatrix}
+I_3&\Delta t I_3&\frac12\Delta t^2\mathbf B_g\\
+0&I_3&\Delta t\mathbf B_g\\
+0&0&I_2
+\end{bmatrix}.
+\end{aligned}$$
+<span class="eq-tag">矩阵指数</span></div>
+<p>与逐项积分的结果一致。</p>
+
+<h4>6.3.5 为什么位置项有 \(1/2\)</h4>
+<p>重力误差造成的加速度误差</p>
+<div class="equation">$$\delta\mathbf a=\mathbf B_g\delta\boldsymbol\gamma$$
+<span class="eq-tag">常值加速度</span></div>
+<p>是常值。常值加速度经过两次积分：</p>
+<div class="equation">$$\delta\mathbf v(t)=\delta\mathbf v_0+\delta\mathbf a\,t,
+\qquad
+\delta\mathbf p(t)=\delta\mathbf p_0+\delta\mathbf v_0t+\frac12\delta\mathbf a\,t^2.$$
+<span class="eq-tag">两次积分</span></div>
+<p>所以速度项是 \(\Delta t\)，位置项是 \(\frac12\Delta t^2\)。系数 \(1/2\) 来自</p>
+<div class="equation">$$\int_0^{\Delta t}s\,\mathrm ds=\frac12\Delta t^2.$$
+<span class="eq-tag">积分因子</span></div>
+
+<h4>6.3.6 与源码前向欧拉的区别</h4>
+<p>源码滤波器状态的位置更新使用步首速度：</p>
+<div class="equation">$$\mathbf p_{k+1}=\mathbf p_k+\Delta t\,\mathbf v_k,$$
+<span class="eq-tag">源码位置更新</span></div>
+<p>对应的误差传播为</p>
+<div class="equation">$$\delta\mathbf p_{k+1}
+=
+\delta\mathbf p_k+\Delta t\,\delta\mathbf v_k.$$
+<span class="eq-tag">欧拉位置</span></div>
+<p>因此源码单步直接块</p>
+<div class="equation">$$\boxed{
+(F_{x1})_{\mathbf p\gamma}=0
+}$$
+<span class="eq-tag">源码直接块</span></div>
+<p>而速度块保留</p>
+<div class="equation">$$\boxed{
+(F_{x1})_{\mathbf v\gamma}
+=
+\Delta t\,\mathbf B_g
+}$$
+<span class="eq-tag">速度块</span></div>
+<p>精确积分中的</p>
+<div class="equation">$$\frac12\Delta t^2\mathbf B_g$$
+<span class="eq-tag">精确差异</span></div>
+<p>在源码单步欧拉的位置行中不出现；重力对位置的作用会在后续步通过速度传播。两种写法的差异见 7.1 节的协方差公式。</p>
+
+<h4>6.3.7 对协方差的直接结果</h4>
+<p>由精确 \(\Phi\)，若初始只有 \(P_{\gamma\gamma}\)，则</p>
+<div class="equation">$$\begin{aligned}
+P_{\mathbf v\gamma,k+1}^-
+&=
+P_{\mathbf v\gamma,k}^+
++\Delta t\,\mathbf B_gP_{\gamma\gamma,k}^+,\\
+P_{\mathbf p\gamma,k+1}^-
+&=
+P_{\mathbf p\gamma,k}^+
++\Delta t\,P_{\mathbf v\gamma,k}^+
++\frac12\Delta t^2\,\mathbf B_gP_{\gamma\gamma,k}^+.
+\end{aligned}$$
+<span class="eq-tag">互协方差</span></div>
+<p>如果初始 \(P_{\mathbf p\gamma}=P_{\mathbf v\gamma}=0\)，精确模型首步就产生</p>
+<div class="equation">$$\frac12\Delta t^2\mathbf B_gP_{\gamma\gamma};$$
+<span class="eq-tag">首步位置—重力</span></div>
+<p>而源码单步欧拉的位置—重力块仍为零。这是连续精确积分与前向欧拉在首步的直接差异。</p>
+
+<div class="callout callout--gold">
+<div class="callout__label">这一段要记住的结论</div>
+<p>重力误差在预测步内是常值；它产生的 \(\mathbf B_g\delta\boldsymbol\gamma\) 是常值加速度误差。速度对重力列是 \(\Delta t\mathbf B_g\)，位置对重力列是 \(\frac12\Delta t^2\mathbf B_g\)。源码位置行采用步首速度，所以单步 \((F_{x1})_{\mathbf p\gamma}=0\)，但精确连续模型有 \(1/2\) 项。</p>
+</div>
+
+<h3>6.4 用一个小角度检验符号</h3>
+<p>取 \(\hat g_G=(0,0,-g_0)^\top\)，局部旋转轴取 \(e_1=(1,0,0)^\top,e_2=(0,1,0)^\top\)。令 \(\delta\gamma=(\alpha,0)^\top\)，即绕世界系 \(x\) 轴作正向小旋转，直接旋转得到</p>
+<div class="equation">$$g_G=(0,g_0\sin\alpha,-g_0\cos\alpha)^\top,\qquad \mathbf B_g\delta\gamma=(0,g_0\alpha,0)^\top.$$<span class="eq-tag">方向检验</span></div>
+<p>例如 \(g_0=9.81\,\mathrm{m/s^2}\)、\(\alpha=0.01\,\mathrm{rad}\) 时，一阶横向重力变化为 \(+0.0981\,\mathrm{m/s^2}\)，竖直分量只在二阶出现变化。这个例子同时检验了叉乘的符号、\(g_0\) 的尺度和角度的单位。</p>
+<p>收到激光修正量后，在当前名义重力上注入二维角增量，再在新名义点重新计算 \(\mathbf B_x,\mathbf B_g\)。误差协方差及相应互协方差也需搬运到新切空间，第 8.3 节给出微分形式。<a href="https://github.com/hku-mars/FAST_LIO/blob/main/include/IKFoM_toolkit/mtk/types/S2.hpp">IKFoM 球面更新及其雅可比</a></p>
+</section>
+
+    <section class="section" id="covariance">
+<div class="kicker">07 / Covariance</div>
+<h2>从状态转移推导协方差传播</h2>
+<p>设 \(P_k^+=\operatorname{Cov}(\delta x_k)\) 为步首后验协方差，\(P_{k+1}^-\) 为步末先验协方差，\(\Phi_k=\Phi(t_{k+1},t_k)\)。将第 1 节解中的噪声积分记作 \(\eta_k\)，并设步内噪声增量与步首误差独立。对状态解取协方差，两项的交叉协方差为零，得到</p>
+<div class="equation">$$\delta x_{k+1}=\Phi_k\delta x_k+\eta_k,\qquad P_{k+1}^-=\Phi_kP_k^+\Phi_k^\top+Q_{d,k},\qquad Q_{d,k}=\operatorname{Cov}(\eta_k).$$<span class="eq-tag">离散传播</span></div>
+      <div class="callout callout--proof">
+        <div class="callout__label">先前列出的 \(\Phi\) 块，放在这里对照</div>
+        <p>状态顺序为 \((\delta\mathbf p,\delta\boldsymbol\theta,\delta\mathbf v,\delta\mathbf b_g,\delta\mathbf b_a,\delta\boldsymbol\gamma)\)。下面把 §5.2、§6.3 得到的非零块集中列出，便于阅读后面的噪声积分和互协方差公式。</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>转移块</th><th>表达式</th><th>维数</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td>\(\Phi_{\mathbf p\mathbf v}\)</td><td>\(\Delta t I_3\)</td><td>\(3\times3\)</td><td>位置对速度的一步积分。</td></tr>
+              <tr><td>\(\Phi_{\theta\theta}\)</td><td>\(\operatorname{Exp}(-\phi)\)</td><td>\(3\times3\)</td><td>\(\phi=\hat{\boldsymbol\omega}_k\Delta t\)，姿态块精确指数。</td></tr>
+              <tr><td>\(\Phi_{\theta b_g}\)</td><td>\(-\Delta t\mathbf J_r(\phi)\)</td><td>\(3\times3\)</td><td>陀螺零偏误差对姿态的交叉块。</td></tr>
+              <tr><td>\(\Phi_{\mathbf v\theta}\)</td><td>\(-\Delta t\hat R[\hat{\mathbf f}]_\times\)</td><td>\(3\times3\)</td><td>姿态误差把比力方向转错。</td></tr>
+              <tr><td>\(\Phi_{\mathbf v b_a}\)</td><td>\(-\Delta t\hat R\)</td><td>\(3\times3\)</td><td>加计零偏直接进入速度。</td></tr>
+              <tr><td>\(\Phi_{\mathbf v\gamma}\)</td><td>\(\Delta t\mathbf B_g\)</td><td>\(3\times2\)</td><td>重力角误差对速度。</td></tr>
+              <tr><td>\(\Phi_{\gamma\gamma}\)</td><td>\(I_2\)</td><td>\(2\times2\)</td><td>步内重力误差保持不变。</td></tr>
+              <tr><td>\(\Phi_{\mathbf p\gamma}\)</td><td>源码：\(0\)<br>精确：\(\frac12\Delta t^2\mathbf B_g\)</td><td>\(3\times2\)</td><td>源码位置用步首速度；连续精确积分有 \(1/2\) 项。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>其中 \(\hat{\mathbf f}\) 是名义比力，\(\mathbf B_g\in\mathbb R^{3\times2}\) 是重力角误差到三维重力变化的雅可比。完整矩阵的汇总见 <a href="../index.html#s4">主文档 §4.7</a>；其中源码位置—重力块为 0，而连续冻结模型的精确子块为</p>
+        <div class="equation">$$\Phi_{\rm exact}^{(\mathbf p,\mathbf v,\gamma)}
+        =
+        \begin{bmatrix}
+        I_3&\Delta tI_3&\frac12\Delta t^2\mathbf B_g\\
+        0&I_3&\Delta t\mathbf B_g\\
+        0&0&I_2
+        \end{bmatrix}.$$
+        <span class="eq-tag">重力子块</span></div>
+        <p>因此后文出现的 \(P_{\mathbf p\gamma}\) 既可能来自初值，也可能来自 \(\Delta tP_{\mathbf v\gamma}\) 或精确积分中的 \(\frac12\Delta t^2\mathbf B_gP_{\gamma\gamma}\)。</p>
+      </div>
+
+      <div class="callout callout--proof">
+        <div class="callout__label">\(\Phi_k,\ \eta_k,\ Q_{d,k}\) 的统一展开</div>
+        <p>这三个量分别对应“状态转移”“噪声积分”“噪声协方差”，不能混为一个矩阵。</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>对象</th><th>维数</th><th>含义</th></tr></thead>
+            <tbody>
+              <tr><td>\(\Phi_k\)</td><td>\(17\times17\)</td><td>整个预测步的确定性状态转移。</td></tr>
+              <tr><td>\(\eta_k\)</td><td>\(17\times1\)</td><td>步内连续噪声累积到步末的随机向量。</td></tr>
+              <tr><td>\(Q_{d,k}\)</td><td>\(17\times17\)</td><td>\(\eta_k\) 的协方差，确定性矩阵。</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>（1）\(\Phi_k\)：整段转移</h4>
+        <div class="equation">$$\boxed{
+        \Phi_k=\Phi(t_{k+1},t_k)\in\mathbb R^{17\times17}
+        }$$
+        <span class="eq-tag">整段转移</span></div>
+        <p>它把步首误差 \(\delta x_k\) 搬到步末。按状态顺序，非零块见上表；连续冻结模型下为</p>
+        <div class="equation">$$\Phi_k=e^{F\Delta t},$$
+        <span class="eq-tag">精确形式</span></div>
+        <p>源码则用上面表中的分块近似 \(F_{x1}\)。</p>
+
+        <h4>（2）\(\eta_k\)：区间内每个时刻的噪声积分</h4>
+        <p>噪声不是只在步首注入，而是在整个区间 \([t_k,t_{k+1}]\) 内连续注入。时刻 \(s\) 注入的噪声，要先传播到步末，因此出现 \(\Phi(t_{k+1},s)\)：</p>
+        <div class="equation">$$\boxed{
+        \eta_k
+        =
+        \int_{t_k}^{t_{k+1}}
+        \Phi(t_{k+1},s)G(s)\mathbf w(s)
+        \,\mathrm ds
+        }$$
+        <span class="eq-tag">噪声积分</span></div>
+        <p>这里：</p>
+        <ul>
+          <li>\(s\)：区间内的积分时刻；</li>
+          <li>\(\Phi(t_{k+1},s)\)：从 \(s\) 到步末 \(t_{k+1}\) 的转移矩阵，仍是 \(17\times17\)；</li>
+          <li>\(G(s)\)：\(17\times12\) 的噪声输入矩阵；</li>
+          <li>\(\mathbf w(s)\)：\(12\times1\) 的白噪声；</li>
+          <li>\(\eta_k\)：积分后的 \(17\times1\) 随机向量。</li>
+        </ul>
+        <p>\(\Phi(t_{k+1},s)\) 与 \(\Phi_k\) 的关系是</p>
+        <div class="equation">$$\Phi(t_{k+1},t_k)=\Phi_k,
+        \qquad
+        \Phi(t_{k+1},t_{k+1})=I_{17}.$$
+        <span class="eq-tag">端点</span></div>
+        <p>若步内 \(F\) 近似常数，则</p>
+        <div class="equation">$$\Phi(t_{k+1},s)
+        =
+        e^{F(t_{k+1}-s)}.$$
+        <span class="eq-tag">剩余时间</span></div>
+        <p>所以早注入的噪声传播时间长，晚注入的传播时间短。</p>
+
+        <h4>（3）\(Q_{d,k}\)：\(\eta_k\) 的协方差</h4>
+        <div class="equation">$$\boxed{
+        Q_{d,k}
+        =
+        \mathbb E[\eta_k\eta_k^\top]
+        =
+        \int_{t_k}^{t_{k+1}}
+        \Phi(t_{k+1},s)G(s)Q_cG(s)^\top
+        \Phi(t_{k+1},s)^\top
+        \,\mathrm ds
+        }$$
+        <span class="eq-tag">过程噪声</span></div>
+        <p>它是 \(17\times17\) 矩阵，不是随机量；给定名义轨迹后完全确定。</p>
+
+        <h4>（4）协方差递推</h4>
+        <div class="equation">$$\delta x_{k+1}
+        =
+        \Phi_k\delta x_k+\eta_k$$
+        <span class="eq-tag">一步误差</span></div>
+        <p>区间噪声与步首误差独立，交叉项期望为零，所以</p>
+        <div class="equation">$$\boxed{
+        P_{k+1}^-
+        =
+        \Phi_kP_k^+\Phi_k^\top+Q_{d,k}
+        }$$
+        <span class="eq-tag">离散协方差</span></div>
+        <p>更细的 \(\eta_k\eta_k^\top\) 展开和 δ 函数化简见 §7.3。</p>
+      </div>
+
+
+<p>记 \(D(s)=\Phi(t_{k+1},s)G(s)\)。白噪声满足 \(\mathbb E[w(s)w(u)^\top]=Q_c(s)\delta(s-u)\)。代入 \(\eta_k\) 的双重积分，利用狄拉克函数对 \(u\) 积分，得到</p>
+<div class="equation">$$\begin{aligned}Q_{d,k}&amp;=\int_{t_k}^{t_{k+1}}\!\int_{t_k}^{t_{k+1}}D(s)\,Q_c(s)\delta(s-u)\,D(u)^\top\,\mathrm du\,\mathrm ds\\&amp;=\int_{t_k}^{t_{k+1}}\!D(s)Q_c(s)D(s)^\top\,\mathrm ds.\end{aligned}$$<span class="eq-tag">噪声积分</span></div>
+<p>这是线性化模型在给定名义轨迹上的精确结果，允许 \(F,G,Q_c\) 随时间变化。若连续地移动积分上限 \(t\)，由 \(\partial_t\Phi(t,s)=F(t)\Phi(t,s)\) 得到左右各一项 \(FP\) 与 \(PF^\top\)，积分上限贡献 \(GQ_cG^\top\)。因此</p>
+<div class="equation">$$\dot P=FP+PF^\top+GQ_cG^\top.$$<span class="eq-tag">连续协方差</span></div>
+<h3>7.1 重力方向的不确定性如何传到位置</h3>
+<p>令 \(P_{v\gamma}=\operatorname{Cov}(\delta v,\delta\gamma)\in\mathbb R^{3\times2}\)，\(P_{\gamma\gamma}\in\mathbb R^{2\times2}\)。因重力误差导数为零，且噪声输入矩阵的重力行全零，取上式第 \(v,\gamma\) 块，可得</p>
+<div class="equation">$$\dot P_{v\gamma}=F_{v\theta}P_{\theta\gamma}+F_{v b_a}P_{b_a\gamma}+\mathbf B_gP_{\gamma\gamma},\qquad \dot P_{p\gamma}=P_{v\gamma}.$$<span class="eq-tag">完整模型</span></div>
+<p>因此步首已有的姿态、加速度计零偏与重力的相关性，也会影响下一时刻的位置和速度。为单独看清重力项，仅取 \((\delta p,\delta v,\delta\gamma)\) 子系统，设 \(\mathbf B_g\) 恒定、无过程噪声。连续矩阵的三次幂为零，指数级数在二次项截断，得到</p>
+<div class="equation">$$\Phi_{\rm exact}=\begin{bmatrix} I_3&amp;\Delta tI_3&amp;\tfrac12\Delta t^2 \mathbf B_g\\0&amp;I_3&amp;\Delta t\mathbf B_g\\0&amp;0&amp;I_2\end{bmatrix},\qquad \Phi_{\rm Euler}=\begin{bmatrix} I_3&amp;\Delta tI_3&amp;0\\0&amp;I_3&amp;\Delta t\mathbf B_g\\0&amp;0&amp;I_2\end{bmatrix}.$$<span class="eq-tag">子系统转移</span></div>
+<p>对精确矩阵取 \(\Phi P_k^+\Phi^\top\) 的最后一个块列。由于最后一个块行为 \([0,\;0,\;I_2]\)，结果可直接从矩阵乘法读出：</p>
+<div class="equation">$$\begin{aligned}P_{v\gamma,k+1}^-&amp;=P_{v\gamma,k}^++\Delta t \mathbf B_gP_{\gamma\gamma,k}^+,\\ P_{p\gamma,k+1}^-&amp;=P_{p\gamma,k}^++\Delta tP_{v\gamma,k}^++\tfrac12\Delta t^2 \mathbf B_gP_{\gamma\gamma,k}^+.\end{aligned}$$<span class="eq-tag">精确互协方差</span></div>
+<p>欧拉法在同一步得到 \(P_{p\gamma,k+1}^-=P_{p\gamma,k}^++\Delta tP_{v\gamma,k}^+\)，位置只用到步首速度。如果两个初始互协方差都为零，欧拉首步的位置—重力块仍为零；连续积分已经得到 \(\tfrac12 \Delta t^2\mathbf B_gP_{\gamma\gamma,k}^+\)。系数 \(1/2\) 来自 \(\int_0^\Delta t s\,\mathrm ds=\Delta t^2/2\)。</p>
+<p>类似地，姿态与陀螺仪零偏的互协方差包含 \(\Phi_{\theta\theta}P_{\theta b_g}^++\Phi_{\theta b_g}P_{b_g b_g}^++(Q_{d,k})_{\theta b_g}\)。例如单轴模型 \(\delta\dot\theta=-\delta b_g,\;\delta\dot b_g=n_{b_g}\) 中，零偏驱动谱密度为 \(q_b\)。噪声进入姿态时带权重 \(-(\Delta t-s)\)，进入零偏时权重为 1，故该噪声交叉块为 \(-q_b\Delta t^2/2\)。</p>
+<h3>7.2 连续谱密度、离散输入方差和状态噪声方差</h3>
+<p>取步首值 \(G_k,Q_{c,k}\)，在系数光滑时有 \(\Phi(t_{k+1},s)=I+O(\Delta t)\)。代入精确噪声积分并保留首项，得</p>
+<div class="equation">$$Q_{d,k}=\Delta tG_kQ_{c,k}G_k^\top+O(\Delta t^2).$$<span class="eq-tag">谱密度形式</span></div>
+<p>若改用本区间的平均噪声 \(\bar w_k=\Delta t^{-1}\int_{t_k}^{t_{k+1}}w(s)\,\mathrm ds\)，则常谱密度下有 \(\operatorname{Cov}(\bar w_k)=Q_c/\Delta t\)。将噪声引起的状态增量近似为 \(\Delta t G_k\bar w_k\)，可得同一首项</p>
+<div class="equation">$$(\Delta tG_k)\operatorname{Cov}(\bar w_k)(\Delta tG_k)^\top=(\Delta tG_k)(Q_c/\Delta t)(\Delta tG_k)^\top=\Delta tG_kQ_cG_k^\top.$$<span class="eq-tag">区间均值形式</span></div>
+<p>源码采用 <code>(dt * f_w_final) * Q * (dt * f_w_final).transpose()</code>，其中 <code>f_w_final</code> 包括流形局部坐标的微分。\(Q_c\) 和输入协方差 \(Q\) 对应 12 维噪声，\(Q_{d,k}\) 对应本文 17 维状态。借用连续谱密度时须先明确输入采样与参数的单位；该乘法语句本身不执行 \(Q_c/\Delta t\) 换算。以标量 \(\dot x=w\) 为例，谱密度为 \(q\) 时，一步增量方差恰为 \(q\Delta t\)，可用来检验采样间隔的幂次。<a href="https://github.com/ethz-asl/kalibr/wiki/IMU-Noise-Model">Kalibr 的 IMU 噪声模型</a></p>
+<h3>7.3 \(\eta_k\) 的展开与 \(Q_{d,k}\) 的化简</h3>
+<p>前面给出了 \(Q_{d,k}\) 的积分形式。为了看清它从 \(\eta_k\) 怎么来，记</p>
+<div class="equation">$$D(s)=\Phi(t_{k+1},s)G(s)\in\mathbb R^{17\times12},$$
+<span class="eq-tag">噪声传播</span></div>
+<p>则噪声积分写成</p>
+<div class="equation">$$\boxed{
+\eta_k=\int_{t_k}^{t_{k+1}}D(s)\mathbf w(s)\,\mathrm ds
+}$$
+<span class="eq-tag">噪声积分</span></div>
+<p>它是 \(17\times1\) 随机向量，均值为零。先写外积：</p>
+<div class="equation">$$\begin{aligned}
+\eta_k\eta_k^\top
+&amp;=
+\left(\int_{t_k}^{t_{k+1}}D(s)\mathbf w(s)\,\mathrm ds\right)
+\left(\int_{t_k}^{t_{k+1}}D(u)\mathbf w(u)\,\mathrm du\right)^\top\\
+&amp;=
+\int_{t_k}^{t_{k+1}}\!\int_{t_k}^{t_{k+1}}
+D(s)\mathbf w(s)\mathbf w(u)^\top D(u)^\top
+\,\mathrm du\,\mathrm ds.
+\end{aligned}$$
+<span class="eq-tag">外积展开</span></div>
+<p>取期望。\(D(s),D(u)\) 是确定性矩阵，可以移到期望外：</p>
+<div class="equation">$$\begin{aligned}
+Q_{d,k}
+&amp;=
+\mathbb E[\eta_k\eta_k^\top]\\
+&amp;=
+\int_{t_k}^{t_{k+1}}\!\int_{t_k}^{t_{k+1}}
+D(s)\,
+\mathbb E[\mathbf w(s)\mathbf w(u)^\top]\,
+D(u)^\top
+\,\mathrm du\,\mathrm ds.
+\end{aligned}$$
+<span class="eq-tag">取期望</span></div>
+<p>代入白噪声协方差：</p>
+<div class="equation">$$\mathbb E[\mathbf w(s)\mathbf w(u)^\top]
+=
+Q_c(s)\delta(s-u),$$
+<span class="eq-tag">白噪声</span></div>
+<p>得到</p>
+<div class="equation">$$Q_{d,k}
+=
+\int_{t_k}^{t_{k+1}}\!\int_{t_k}^{t_{k+1}}
+D(s)Q_c(s)\delta(s-u)D(u)^\top
+\,\mathrm du\,\mathrm ds.$$
+<span class="eq-tag">δ 形式</span></div>
+<p>对 \(u\) 积分时，δ 只保留 \(u=s\)：</p>
+<div class="equation">$$\int_{t_k}^{t_{k+1}}
+D(s)Q_c(s)\delta(s-u)D(u)^\top
+\,\mathrm du
+=
+D(s)Q_c(s)D(s)^\top.$$
+<span class="eq-tag">筛选</span></div>
+<p>于是双重积分降为单重积分：</p>
+<div class="equation">$$\boxed{
+Q_{d,k}
+=
+\int_{t_k}^{t_{k+1}}
+D(s)Q_c(s)D(s)^\top
+\,\mathrm ds
+}$$
+<span class="eq-tag">单重积分</span></div>
+<p>代回 \(D(s)=\Phi(t_{k+1},s)G(s)\)：</p>
+<div class="equation">$$\boxed{
+Q_{d,k}
+=
+\int_{t_k}^{t_{k+1}}
+\Phi(t_{k+1},s)G(s)Q_c(s)G(s)^\top
+\Phi(t_{k+1},s)^\top
+\,\mathrm ds
+}$$
+<span class="eq-tag">过程噪声</span></div>
+<p>写成元素形式，对固定的 \(i,j\)：</p>
+<div class="equation">$$(Q_{d,k})_{ij}
+=
+\sum_{a,b=1}^{12}
+\int_{t_k}^{t_{k+1}}
+D_{ia}(s)Q_{c,ab}(s)D_{jb}(s)
+\,\mathrm ds.$$
+<span class="eq-tag">元素形式</span></div>
+<p>所以 \(Q_{d,k}\) 的每个元素都是一个标量积分，最后拼成 \(17\times17\) 矩阵。δ 的作用只是把 \(D(u)\) 替换为 \(D(s)\)，从而把二重积分降为一重积分。</p>
+
+</section>
+
+    <section class="section" id="update">
+<div class="kicker">08 / Update</div>
+<h2>点面观测怎样修正二维重力方向</h2>
+<h3>8.1 从点面残差到重力增益</h3>
+<p>固定外参，取一个已去畸变并变换到 IMU 系的点 \(q_I=R_{IL}q_L+t_{IL}\)。设世界系中参考平面经过 \(q_0\)，单位法向为 \(n\)。以带符号法向距离定义观测函数 \(\ell(x)=n^\top(p_{GI}+R_{GI}q_I-q_0)\)，理想量测为 \(z=0\)。固定本次线性化的点、法向和匹配关系，采用新息 \(r=z-\ell(\hat x)\)，并令 \(H=\partial\ell(\hat x\boxplus e)/\partial e|_{0}\)。</p>
+<div class="equation">$$H=\begin{bmatrix}n^\top&amp;-n^\top\hat R_{GI}[q_I]_\times&amp;0_{1\times3}&amp;0_{1\times3}&amp;0_{1\times3}&amp;0_{1\times2}\end{bmatrix}.$$<span class="eq-tag">观测矩阵</span></div>
+<p>第二块来自 \([\delta\theta]_\times q_I=-[q_I]_\times\delta\theta\)。最后两列为零，表示在当前位姿和对应关系固定时，改变重力角坐标不会直接改变该点的法向距离。将多点残差按行堆叠，观测维数记为 \(m\)。设观测噪声协方差 \(R_m\succ0\)，与先验误差独立，则在预测点首次线性化时有</p>
+<div class="equation">$$S=H P^-H^\top+R_m,\qquad K=P^-H^\top S^{-1},\qquad \Delta x=Kr .$$<span class="eq-tag">首次校正</span></div>
+<p>令 \(a=(p,\theta)\) 表示直接进入观测函数的六个位姿分量。按行分解 \(K\)，重力对应的两行为</p>
+<div class="equation">$$K_\gamma=P_{\gamma a}^-H_a^\top S^{-1}\in\mathbb R^{2\times m},\qquad \Delta\gamma=K_\gamma r.$$<span class="eq-tag">二维增益</span></div>
+<p>当且仅当 \(P_{\gamma a}^-H_a^\top\ne0\) 时，重力增益非零。实际角修正还取决于新息的方向，即 \(K_\gamma r\ne0\)。即使本次新息恰为零，只要增益非零，在同一线性化切空间里，后验协方差仍会沿受到约束的方向缩小：</p>
+<div class="equation">$$P_{\gamma\gamma}^{\rm lin}=P_{\gamma\gamma}^- -K_\gamma S K_\gamma^\top .$$<span class="eq-tag">重力后验</span></div>
+<p>重力与位姿的互协方差来自第 7.1 节的传播。这说明单次观测修正重力的条件；若要判断两个重力方向自由度在一段轨迹上是否均可观，还要考察各时刻的运动激励、平面几何和观测雅可比的组合。</p>
+<h3>8.2 迭代点偏离预测点后怎样求增量</h3>
+<p>记预测名义状态为 \(\hat x^-\)，第 \(j\) 次迭代点为 \(x_j\)，当前增量为 \(e\in\mathbb R^{17}\)。用 \(y\boxminus x\) 表示相对 \(x\) 的局部误差。为了将预测协方差与当前观测写到同一组坐标下，令</p>
+<div class="equation">$$\begin{aligned}d_j&amp;=x_j\boxminus\hat x^-,\qquad J_j=\left.\frac{\partial((x_j\boxplus e)\boxminus\hat x^-)}{\partial e}\right|_{e=0},\\(x_j\boxplus e)\boxminus\hat x^-&amp;\simeq d_j+J_j e.\end{aligned}$$<span class="eq-tag">先验线性化</span></div>
+<p>在局部坐标有效且 \(J_j\) 可逆时，预测先验在当前切空间的均值及协方差为 \(\mu_j=-J_j^{-1}d_j,\;P_j=J_j^{-1}P^-J_j^{-\top}\)。记 \(r_j=z-\ell(x_j)\)，定义 \(\|y\|_A^2=y^\top A y\)。当 \(P_j\succ0\) 时，最小化 \(\|e-\mu_j\|_{P_j^{-1}}^2+\|r_j-H_je\|_{R_m^{-1}}^2\)，令梯度为零可得</p>
+<div class="equation">$$(P_j^{-1}+H_j^\top R_m^{-1}H_j)e_j=P_j^{-1}\mu_j+H_j^\top R_m^{-1}r_j .$$<span class="eq-tag">正规方程</span></div>
+<p>将它整理成增益形式，得到</p>
+<div class="equation">$$\begin{aligned}K_j&amp;=P_jH_j^\top(H_jP_jH_j^\top+R_m)^{-1},\\e_j&amp;=K_j r_j+(I-K_jH_j)\mu_j,\qquad x_{j+1}=x_j\boxplus e_j.\end{aligned}$$<span class="eq-tag">迭代增量</span></div>
+<p>首次取 \(x_0=\hat x^-\)，有 \(d_0=0\)，上式退化为第 8.1 节的 \(Kr\)。以后每次均使用同一个预测先验，重新计算匹配、残差和雅可比，避免对同一批点反复计入观测信息。由正规方程还可读出增益的信息形式</p>
+<div class="equation">$$K_j=(P_j^{-1}+H_j^\top R_m^{-1}H_j)^{-1}H_j^\top R_m^{-1}.$$<span class="eq-tag">信息形式</span></div>
+<p>若 \(R_m=\sigma_L^2I\)，提取标量后有 \(K_j=(\sigma_L^2P_j^{-1}+H_j^\top H_j)^{-1}H_j^\top\)。这使密集点云对应的大量观测可通过状态维数大小的矩阵来求解。<a href="https://arxiv.org/html/2107.06829">FAST-LIO2 原论文式（14）与（15）</a></p>
+<h3>8.3 把后验误差重新表示在更新后的切空间</h3>
+<p>设最后一次线性化点为 \(x_j\)，已注入增量 \(e_*\)，新名义状态为 \(x^+=x_j\boxplus e_*\)。在本次线性化坐标中，后验协方差可写作 Joseph 形式</p>
+<div class="equation">$$P_{\rm lin}=(I-K_j H_j)P_j(I-K_j H_j)^\top+K_j R_mK_j^\top.$$<span class="eq-tag">注入前协方差</span></div>
+<p>用 \(\epsilon\) 表示旧切空间中相对已求增量的剩余误差。真实状态在新的名义点附近对应的新误差为 \((x_j\boxplus(e_*+\epsilon))\boxminus x^+\)。在 \(\epsilon=0\) 处求导给出重置雅可比：</p>
+<div class="equation">$$T=\left.\frac{\partial((x_j\boxplus(e_*+\epsilon))\boxminus x^+)}{\partial\epsilon}\right|_{0},\qquad P^+\simeq T P_{\rm lin}T^\top .$$<span class="eq-tag">重置方向</span></div>
+<p>位置、速度和零偏的加性坐标对应单位块。姿态右扰动对应 \(T_\theta=J_r(e_{*,\theta})\)。对于二维重力，令 \(\hat g_G^+=\hat g_{G,j}\boxplus e_{*,\gamma}\)，定义 \(M_g(u)=\partial(g\boxplus u)/\partial u\) 和 \(\mathbf N_g=M_g(0)^\top/g_0^2\)，由复合函数求导得</p>
+<div class="equation">$$T_\gamma=N_{\hat g_G^+}\,M_{\hat g_{G,j}}(e_{*,\gamma})\in\mathbb R^{2\times2}.$$<span class="eq-tag">二维重置</span></div>
+<p>这里 \(M\) 把旧坐标中的微小变化映到三维重力变化，\(N\) 将其表示到新点的二维切空间。当注入量为零时，\(T_\gamma=\mathbf N_g\mathbf B_g=I_2\)。在 IKFoM 中，构造当前迭代点的先验和最终重置分属两个步骤；最终协方差赋值使用的工作矩阵已做过相应的分块坐标变换。<a href="https://github.com/hku-mars/FAST_LIO/blob/main/include/IKFoM_toolkit/esekfom/esekfom.hpp">FAST-LIO 迭代滤波实现</a></p>
+</section>
+
+    <section class="section" id="summary">
+<div class="kicker">09 / Summary</div>
+<h2>公式与实现对照</h2>
+<p>下表采用固定外参、固定重力模长、二维角坐标 \(\delta\gamma\) 的 17 维模型。各式中的 \(\Delta t\) 均为本次 IMU 采样间隔。</p>
+<div class="table-wrap"><table><thead><tr><th>量</th><th>公式</th><th>成立条件或用途</th></tr></thead><tbody>
+<tr><td>连续速度的重力块</td><td>\(F_{v\gamma}=\mathbf B_g=-[\hat g_G]_\times \mathbf B_x\)</td><td>\(3\times2\)，把两个角度分量映射为世界系加速度变化。</td></tr>
+<tr><td>确定性姿态转移</td><td>\(\Phi_{\theta\theta}=\operatorname{Exp}(-\hat\omega \Delta t)\)，\(\Phi_{\theta b_g}=-\Delta tJ_r(\hat\omega \Delta t)\)</td><td>右扰动，步内角速度恒定，取确定性分块。</td></tr>
+<tr><td>重力对位置的作用</td><td>\(\Phi_{p\gamma}=\tfrac12\Delta t^2\mathbf B_g\)</td><td>连续模型的精确重力列。前向欧拉的位置更新在首步使用步首速度。</td></tr>
+<tr><td>连续谱密度离散化</td><td>\(Q_{d,k}=\Delta tG_kQ_{c,k}G_k^\top+O(\Delta t^2)\)</td><td>源码的噪声输入协方差 \(Q\) 应按所用离散输入的定义解释。</td></tr>
+<tr><td>二维重力修正</td><td>\(\Delta\gamma=P_{\gamma a}^-H_a^\top S^{-1}r\)</td><td>预测点的一次观测更新。非零修正同时依赖互协方差的观测投影与新息。</td></tr>
+<tr><td>注入后重置</td><td>\(P^+\simeq T P_{\rm lin}T^\top\)</td><td>姿态和重力的局部坐标随名义点改变，需同时变换协方差的行与列。</td></tr>
+</tbody></table></div>
+</section>
+  </main>
+</div>
+
+<footer>
+  <p>本文档解释 FAST-LIO / ESKF 中从连续误差矩阵 \(F\) 到有限时间转移 \(\Phi\)，再到协方差 \(P\) 的离散化链条。固定外参时采用 17 维误差，加入外参旋转与平移后为 23 维。重力方向在两种模型中均保留两个自由度。</p>
+  <p>返回主文档：<a href="../index.html#s2">FAST-LIO2 卡尔曼滤波 · §2</a>　|　重力方向与 S² 的完整推导见 <a href="#gravity">本文 §6</a>。</p>
+</footer>
+
+<script src="../katex/katex.min.js"></script>
+<script src="../katex/contrib/auto-render.min.js"></script>
+<script>
+(function () {
+  var options = {
+    delimiters: [
+      {left: '$$', right: '$$', display: true},
+      {left: '\\(', right: '\\)', display: false},
+      {left: '$', right: '$', display: false}
+    ],
+    ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'option'],
+    throwOnError: false,
+    errorColor: '#b03a2e',
+    macros: {
+      '\\Exp': '\\operatorname{Exp}',
+      '\\Log': '\\operatorname{Log}',
+      '\\dd': '\\mathrm{d}'
+    }
+  };
+  function render() {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.body, options);
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', render);
+  } else {
+    render();
+  }
+})();
+</script>
+</body>
+</html>
